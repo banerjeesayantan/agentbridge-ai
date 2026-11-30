@@ -18,7 +18,6 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select";
 import { Separator } from "@workspace/ui/components/separator";
-import { SidebarTrigger } from "@workspace/ui/components/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import { cn } from "@workspace/ui/lib/utils";
@@ -171,8 +170,6 @@ export const PlaygroundView = () => {
   return (
     <div className="flex min-h-svh flex-col bg-muted xl:h-svh xl:overflow-hidden">
       <header className="flex h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-4 py-2">
-        <SidebarTrigger aria-label="Toggle sidebar" />
-        <Separator className="h-5" orientation="vertical" />
         <h1 className="font-semibold text-base">Playground</h1>
         <div aria-live="polite" className="ml-auto flex items-center gap-2">
           <StatusBadge tone={bundle.tone}>{bundle.text}</StatusBadge>
