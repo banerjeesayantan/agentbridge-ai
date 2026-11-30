@@ -2,7 +2,7 @@ import { embed } from "ai";
 import { ConvexError } from "convex/values";
 import { action, query } from "../_generated/server";
 import { internal } from "../_generated/api";
-import { requireOrg, requireRole } from "../lib/auth";
+import { requireRole } from "../lib/auth";
 import {
   CLOUDFLARE_EMBEDDING_DIMENSION,
   CLOUDFLARE_EMBEDDING_MODEL,
@@ -72,7 +72,7 @@ export const retry = action({
 export const status = query({
   args: {},
   handler: async (ctx) => {
-    const { orgId } = await requireOrg(ctx);
+    const { orgId } = await requireRole(ctx, "admin");
     const migration = await ctx.db
       .query("ragMigrations")
       .withIndex("by_organization_id", (q) => q.eq("organizationId", orgId))
