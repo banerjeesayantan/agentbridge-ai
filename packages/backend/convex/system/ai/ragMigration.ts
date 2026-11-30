@@ -124,7 +124,8 @@ export const runBatch = internalAction({
         return;
       }
 
-      const key = entry.key ?? `legacy-entry:${entry.entryId}`;
+      const entryId = entry.entryId;
+      const key = entry.key ?? `legacy-entry:${entryId}`;
       const existing = entry.contentHash
         ? await cloudflareRag.findEntryByContentHash(ctx, {
             namespace: migration.targetNamespace,
@@ -139,7 +140,7 @@ export const runBatch = internalAction({
           let cursor: string | null = null;
           while (true) {
             const chunkPage = await legacyRag.listChunks(ctx, {
-              entryId: entry.entryId,
+              entryId,
               paginationOpts: { cursor, numItems: 50 },
               order: "asc",
             });
