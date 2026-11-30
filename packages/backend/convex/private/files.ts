@@ -22,7 +22,7 @@ export const deleteFile = mutation({
   },
   handler: async (ctx, args) => {
     const { orgId } = await requireRole(ctx, "admin");
-    const { rag, migrationStatus } = await getRagForOrganization(ctx, orgId);
+    const { rag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
     if (migrationStatus === "running" || migrationStatus === "failed") {
       throw new ConvexError({
         code: "SERVICE_UNAVAILABLE",
@@ -31,7 +31,7 @@ export const deleteFile = mutation({
     }
 
     const namespace = await rag.getNamespace(ctx, {
-      namespace: orgId,
+      namespace: ragNamespace,
     });
 
     if (!namespace) {
@@ -104,7 +104,7 @@ export const addFile = action({
     let committed = false;
 
     try {
-      const { rag: activeRag, migrationStatus } = await getRagForOrganization(ctx, orgId);
+      const { rag: activeRag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
       if (migrationStatus === "running" || migrationStatus === "failed") {
         throw new ConvexError({
           code: "SERVICE_UNAVAILABLE",
@@ -137,7 +137,7 @@ export const addFile = action({
       const { entryId, created, replacedEntry } = await activeRag.add(ctx, {
         // SUPER IMPORTANT: What search space to add this to. You cannot search across namespaces,
         // If not added, it will be considered global (we do not want this)
-        namespace: orgId,
+        namespace: ragNamespace,
         text,
         key: check.filename,
         title: check.filename,
@@ -193,8 +193,8 @@ export const getDownloadUrl = action({
   args: { entryId: vEntryId },
   handler: async (ctx, args): Promise<string> => {
     const { orgId } = await requireOrg(ctx);
-    const { rag } = await getRagForOrganization(ctx, orgId);
-    const namespace = await rag.getNamespace(ctx, { namespace: orgId });
+    const { rag, namespace: ragNamespace } = await getRagForOrganization(ctx, orgId);
+    const namespace = await rag.getNamespace(ctx, { namespace: ragNamespace });
     const entry = namespace ? await rag.getEntry(ctx, { entryId: args.entryId }) : null;
     const metadata = entry?.metadata as EntryMetadata | undefined;
     if (!namespace || !entry || metadata?.uploadedBy !== orgId || !metadata.storageId) {
@@ -213,10 +213,10 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const { orgId } = await requireOrg(ctx);
-    const { rag } = await getRagForOrganization(ctx, orgId);
+    const { rag, namespace: ragNamespace } = await getRagForOrganization(ctx, orgId);
 
     const namespace = await rag.getNamespace(ctx, {
-      namespace: orgId,
+      namespace: ragNamespace,
     });
 
     if (!namespace) {

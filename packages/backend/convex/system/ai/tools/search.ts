@@ -19,7 +19,7 @@ export const search = createTool({
     );
     if (!conversation) return "Conversation not found";
 
-    const { rag, migrationStatus } = await getRagForOrganization(
+    const { rag, namespace, migrationStatus } = await getRagForOrganization(
       ctx,
       conversation.organizationId,
     );
@@ -31,7 +31,7 @@ export const search = createTool({
     }
 
     const result = await rag.search(ctx, {
-      namespace: conversation.organizationId,
+      namespace,
       query: args.query,
       limit: 5,
     });

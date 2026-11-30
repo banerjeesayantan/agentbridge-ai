@@ -44,10 +44,6 @@ export const start = internalMutation({
     }
 
     const sourceNamespace = await legacyRag.getNamespace(ctx, { namespace: args.organizationId });
-    const targetNamespace = await cloudflareRag.getOrCreateNamespace(ctx, {
-      namespace: args.organizationId,
-      status: "ready",
-    });
 
     let expectedCount = 0;
     if (sourceNamespace) {
@@ -66,12 +62,19 @@ export const start = internalMutation({
     }
 
     const now = Date.now();
+    // A fresh target namespace isolates retries after cancellation from stale partial copies.
+    const targetNamespaceName = `${args.organizationId}__cloudflare__${now}`;
+    const targetNamespace = await cloudflareRag.getOrCreateNamespace(ctx, {
+      namespace: targetNamespaceName,
+      status: "ready",
+    });
     const status = expectedCount > 0 ? "running" : "completed";
     const values = {
       organizationId: args.organizationId,
       status,
       sourceNamespaceId: sourceNamespace?.namespaceId ?? "",
       targetNamespaceId: targetNamespace.namespaceId,
+      targetNamespace: targetNamespaceName,
       cursor: undefined,
       migratedCount: 0,
       expectedCount,
@@ -115,7 +118,7 @@ export const runBatch = internalAction({
       const key = entry.key ?? `legacy-entry:${entry.entryId}`;
       const existing = entry.contentHash
         ? await cloudflareRag.findEntryByContentHash(ctx, {
-            namespace: migration.organizationId,
+            namespace: migration.targetNamespace,
             key,
             contentHash: entry.contentHash,
           })
@@ -141,7 +144,7 @@ export const runBatch = internalAction({
         }
 
         const added = await cloudflareRag.add(ctx, {
-          namespace: migration.organizationId,
+          namespace: migration.targetNamespace,
           key,
           title: entry.title,
           metadata: entry.metadata,

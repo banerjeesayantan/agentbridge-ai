@@ -9,8 +9,10 @@ export async function getRagForOrganization(ctx: RagContext, organizationId: str
     { organizationId },
   );
 
+  const useCloudflare = migration?.status === "completed";
   return {
-    rag: migration?.status === "completed" ? cloudflareRag : legacyRag,
+    rag: useCloudflare ? cloudflareRag : legacyRag,
+    namespace: useCloudflare ? migration.targetNamespace : organizationId,
     migrationStatus: migration?.status ?? null,
   };
 }

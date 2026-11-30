@@ -156,6 +156,7 @@ export default defineSchema({
     status: v.union(v.literal("running"), v.literal("completed"), v.literal("failed"), v.literal("cancelled")),
     sourceNamespaceId: v.string(),
     targetNamespaceId: v.string(),
+    targetNamespace: v.string(),
     cursor: v.optional(v.string()),
     migratedCount: v.number(),
     expectedCount: v.number(),
