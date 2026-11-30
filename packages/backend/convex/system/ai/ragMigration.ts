@@ -81,7 +81,10 @@ export const start = internalMutation({
       lastError: undefined,
     } as const;
 
-    const migrationId = await ctx.db.insert("ragMigrations", values);
+    const migrationId = existing
+      ? existing._id
+      : await ctx.db.insert("ragMigrations", values);
+    if (existing) await ctx.db.patch(existing._id, values);
     if (status === "running") {
       await ctx.scheduler.runAfter(0, internal.system.ai.ragMigration.runBatch, { migrationId });
     }
@@ -235,5 +238,21 @@ export const retry = internalMutation({
     });
     await ctx.scheduler.runAfter(0, internal.system.ai.ragMigration.runBatch, { migrationId: args.migrationId });
     return { migrationId: args.migrationId, status: "running" as const };
+  },
+});
+
+export const cancel = internalMutation({
+  args: { migrationId: v.id("ragMigrations") },
+  handler: async (ctx, args) => {
+    const migration = await ctx.db.get(args.migrationId);
+    if (!migration || (migration.status !== "running" && migration.status !== "failed")) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "Migration cannot be cancelled in its current state." });
+    }
+    await ctx.db.patch(args.migrationId, {
+      status: "cancelled",
+      updatedAt: Date.now(),
+      lastError: "Cancelled by organization administrator.",
+    });
+    return { migrationId: args.migrationId, status: "cancelled" as const };
   },
 });

@@ -89,3 +89,22 @@ export const status = query({
     };
   },
 });
+
+export const cancel = action({
+  args: {},
+  handler: async (ctx) => {
+    const auth = await requireRole(ctx, "admin");
+    const migration = await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
+      organizationId: auth.orgId,
+    });
+    if (!migration || (migration.status !== "running" && migration.status !== "failed")) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "There is no running or failed migration to cancel.",
+      });
+    }
+    return ctx.runMutation(internal.system.ai.ragMigration.cancel, {
+      migrationId: migration._id,
+    });
+  },
+});

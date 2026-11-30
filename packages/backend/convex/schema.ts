@@ -153,7 +153,7 @@ export default defineSchema({
     .index("by_organization_and_created_at", ["organizationId", "createdAt"]),
   ragMigrations: defineTable({
     organizationId: v.string(),
-    status: v.union(v.literal("running"), v.literal("completed"), v.literal("failed")),
+    status: v.union(v.literal("running"), v.literal("completed"), v.literal("failed"), v.literal("cancelled")),
     sourceNamespaceId: v.string(),
     targetNamespaceId: v.string(),
     cursor: v.optional(v.string()),
