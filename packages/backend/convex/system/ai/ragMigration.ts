@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
 import { internalAction, internalMutation, internalQuery } from "../../_generated/server";
 import type { NamespaceId } from "@convex-dev/rag";
@@ -7,7 +7,7 @@ import legacyRag, { cloudflareRag } from "./rag";
 
 export const getStatus = internalQuery({
   args: { organizationId: v.string() },
-  handler: async (ctx, args) =>
+  handler: async (ctx, args): Promise<Doc<"ragMigrations"> | null> =>
     ctx.db.query("ragMigrations")
       .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
       .unique(),
@@ -15,7 +15,7 @@ export const getStatus = internalQuery({
 
 export const getById = internalQuery({
   args: { migrationId: v.id("ragMigrations") },
-  handler: async (ctx, args) => ctx.db.get(args.migrationId),
+  handler: async (ctx, args): Promise<Doc<"ragMigrations"> | null> => ctx.db.get(args.migrationId),
 });
 
 export const start = internalMutation({
@@ -99,7 +99,7 @@ export const start = internalMutation({
 
 export const runBatch = internalAction({
   args: { migrationId: v.id("ragMigrations") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<void> => {
     const migration = await ctx.runQuery(internal.system.ai.ragMigration.getById, {
       migrationId: args.migrationId,
     });
@@ -182,7 +182,7 @@ export const runBatch = internalAction({
 
 export const advance = internalMutation({
   args: { migrationId: v.id("ragMigrations"), cursor: v.string(), isDone: v.boolean() },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<void> => {
     const migration = await ctx.db.get(args.migrationId);
     if (!migration || migration.status !== "running") return;
     const now = Date.now();
@@ -210,7 +210,7 @@ export const advance = internalMutation({
 
 export const complete = internalMutation({
   args: { migrationId: v.id("ragMigrations") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<void> => {
     const migration = await ctx.db.get(args.migrationId);
     if (!migration || migration.status !== "running") return;
     const now = Date.now();
@@ -225,7 +225,7 @@ export const complete = internalMutation({
 
 export const fail = internalMutation({
   args: { migrationId: v.id("ragMigrations"), error: v.string() },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<void> => {
     const migration = await ctx.db.get(args.migrationId);
     if (!migration || migration.status !== "running") return;
     await ctx.db.patch(args.migrationId, {
@@ -238,7 +238,7 @@ export const fail = internalMutation({
 
 export const retry = internalMutation({
   args: { migrationId: v.id("ragMigrations") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<{ migrationId: Id<"ragMigrations">; status: "running" }> => {
     const migration = await ctx.db.get(args.migrationId);
     if (!migration || migration.status !== "failed") {
       throw new ConvexError({ code: "BAD_REQUEST", message: "Migration is not failed." });
@@ -255,7 +255,7 @@ export const retry = internalMutation({
 
 export const cancel = internalMutation({
   args: { migrationId: v.id("ragMigrations") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<{ migrationId: Id<"ragMigrations">; status: "cancelled" }> => {
     const migration = await ctx.db.get(args.migrationId);
     if (!migration || (migration.status !== "running" && migration.status !== "failed")) {
       throw new ConvexError({ code: "BAD_REQUEST", message: "Migration cannot be cancelled in its current state." });

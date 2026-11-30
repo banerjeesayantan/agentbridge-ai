@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import { action, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { requireRole } from "../lib/auth";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   CLOUDFLARE_EMBEDDING_DIMENSION,
   CLOUDFLARE_EMBEDDING_MODEL,
@@ -40,7 +41,7 @@ export const testCloudflareEmbeddings = action({
 
 export const start = action({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<{ migrationId: Id<"ragMigrations">; status: "running" | "completed" | "failed" }> => {
     const auth = await requireRole(ctx, "admin");
     await verifyCloudflareEmbeddings();
     return ctx.runMutation(internal.system.ai.ragMigration.start, {
@@ -51,12 +52,12 @@ export const start = action({
 
 export const retry = action({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<{ migrationId: Id<"ragMigrations">; status: "running" }> => {
     const auth = await requireRole(ctx, "admin");
     await verifyCloudflareEmbeddings();
-    const migration = await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
+    const migration = (await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
       organizationId: auth.orgId,
-    });
+    })) as Doc<"ragMigrations"> | null;
     if (!migration || migration.status !== "failed") {
       throw new ConvexError({
         code: "BAD_REQUEST",
@@ -74,9 +75,19 @@ export const retry = action({
   },
 });
 
+type MigrationStatusResult = {
+  status: "running" | "completed" | "failed" | "cancelled";
+  migratedCount: number;
+  expectedCount: number;
+  startedAt: number;
+  updatedAt: number;
+  completedAt?: number;
+  lastError?: string;
+} | null;
+
 export const status = query({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<MigrationStatusResult> => {
     const { orgId } = await requireRole(ctx, "admin");
     const migration = await ctx.db
       .query("ragMigrations")
@@ -99,11 +110,11 @@ export const status = query({
 
 export const cancel = action({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<{ migrationId: Id<"ragMigrations">; status: "cancelled" }> => {
     const auth = await requireRole(ctx, "admin");
-    const migration = await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
+    const migration = (await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
       organizationId: auth.orgId,
-    });
+    })) as Doc<"ragMigrations"> | null;
     if (!migration || (migration.status !== "running" && migration.status !== "failed")) {
       throw new ConvexError({
         code: "BAD_REQUEST",
