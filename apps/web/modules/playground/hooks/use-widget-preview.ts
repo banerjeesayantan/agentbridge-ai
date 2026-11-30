@@ -18,6 +18,8 @@ export interface WidgetState {
   open: boolean;
   organizationId: string | null;
   position: WidgetPosition;
+  ready?: boolean;
+  error?: string | null;
 }
 
 export type LogLevel = "info" | "success" | "warn" | "error";
@@ -60,7 +62,7 @@ export const PREVIEW_SRC_DOC = `<!doctype html>
 
 const sameState = (a: WidgetState | null, b: WidgetState | null) =>
   a === b ||
-  (!!a && !!b && a.initialized === b.initialized && a.open === b.open && a.position === b.position && a.organizationId === b.organizationId);
+  (!!a && !!b && a.initialized === b.initialized && a.ready === b.ready && a.error === b.error && a.open === b.open && a.position === b.position && a.organizationId === b.organizationId);
 
 export function useWidgetPreview() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -204,7 +206,18 @@ for (const level of ["warn", "error"] as const) {
           while (Date.now() < deadline) {
             await new Promise((resolve) => window.setTimeout(resolve, 250));
             const state = sync();
-            if (state?.initialized && state.organizationId === organizationId) {
+            if (state?.error) {
+              setIsInitializing(false);
+              log("error", `Widget authorization failed: ${state.error}`);
+              return;
+            }
+            // Older cached bundles do not expose readiness yet; retain their
+            // previous mounted-state behavior while new bundles report settings readiness.
+            if (
+              state?.initialized &&
+              state.organizationId === organizationId &&
+              (state.ready === true || state.ready === undefined)
+            ) {
               setIsInitializing(false);
               log("success", `Initialized in ${Math.round(performance.now() - startedAt)} ms (position: ${position}).`);
               return;
@@ -212,7 +225,7 @@ for (const level of ["warn", "error"] as const) {
           }
           setIsInitializing(false);
           sync();
-          log("error", "Widget did not mount within 10 seconds. Check preview authorization, bootstrap configuration, and the browser console.");
+          log("error", "Widget did not finish loading its settings within 10 seconds. Check preview authorization, the installation token, and the widget console.");
         })();
       });
       if (!called) setIsInitializing(false);
