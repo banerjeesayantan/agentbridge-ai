@@ -428,7 +428,7 @@ export const PlaygroundView = () => {
                   </div>
                   <ol
                     aria-label="Widget event log"
-                    className="max-h-80 space-y-1.5 overflow-y-auto rounded-md border bg-background p-3 font-mono text-xs"
+                    className="max-h-[min(32vh,16rem)] min-h-24 space-y-1.5 overflow-y-auto rounded-md border bg-background p-3 font-mono text-xs"
                     role="log"
                   >
                     {preview.logs.length === 0 ? (
