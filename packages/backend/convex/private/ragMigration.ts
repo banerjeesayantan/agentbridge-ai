@@ -63,6 +63,11 @@ export const retry = action({
         message: "There is no failed knowledge-base migration to retry.",
       });
     }
+    if (!migration.targetNamespace) {
+      return ctx.runMutation(internal.system.ai.ragMigration.start, {
+        organizationId: auth.orgId,
+      });
+    }
     return ctx.runMutation(internal.system.ai.ragMigration.retry, {
       migrationId: migration._id,
     });
@@ -79,13 +84,15 @@ export const status = query({
       .unique();
     if (!migration) return null;
     return {
-      status: migration.status,
+      status: migration.status === "completed" && !migration.targetNamespace ? "failed" : migration.status,
       migratedCount: migration.migratedCount,
       expectedCount: migration.expectedCount,
       startedAt: migration.startedAt,
       updatedAt: migration.updatedAt,
       completedAt: migration.completedAt,
-      lastError: migration.lastError,
+      lastError: migration.lastError ?? (migration.status === "completed" && !migration.targetNamespace
+        ? "This is an older migration record without a target namespace. Start a fresh migration."
+        : undefined),
     };
   },
 });

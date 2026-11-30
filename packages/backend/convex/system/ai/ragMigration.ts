@@ -25,10 +25,12 @@ export const start = internalMutation({
       .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
       .unique();
 
-    if (existing && (existing.status === "running" || existing.status === "completed")) {
+    // Older partial migration rows did not record a target namespace. Do not
+    // resume or activate those rows; rebuild them in a fresh isolated namespace.
+    if (existing?.targetNamespace && (existing.status === "running" || existing.status === "completed")) {
       return { migrationId: existing._id, status: existing.status };
     }
-    if (existing?.status === "failed") {
+    if (existing?.targetNamespace && existing.status === "failed") {
       return { migrationId: existing._id, status: "failed" };
     }
 
