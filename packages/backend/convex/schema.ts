@@ -151,6 +151,21 @@ export default defineSchema({
     .index("by_organization_id", ["organizationId"])
     .index("by_organization_and_message", ["organizationId", "messageId"])
     .index("by_organization_and_created_at", ["organizationId", "createdAt"]),
+  ragMigrations: defineTable({
+    organizationId: v.string(),
+    status: v.union(v.literal("running"), v.literal("completed"), v.literal("failed")),
+    sourceNamespaceId: v.string(),
+    targetNamespaceId: v.string(),
+    cursor: v.optional(v.string()),
+    migratedCount: v.number(),
+    expectedCount: v.number(),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+  })
+    .index("by_organization_id", ["organizationId"])
+    .index("by_status", ["status"]),
   ...financeTables,
 });
 

@@ -18,6 +18,7 @@ import type * as lib_env from "../lib/env.js";
 import type * as lib_extractTextContent from "../lib/extractTextContent.js";
 import type * as lib_fileValidation from "../lib/fileValidation.js";
 import type * as lib_knowledgeFiles from "../lib/knowledgeFiles.js";
+import type * as lib_ragProvider from "../lib/ragProvider.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_platformAdmin from "../lib/platformAdmin.js";
@@ -40,6 +41,7 @@ import type * as private_conversations from "../private/conversations.js";
 import type * as private_feedback from "../private/feedback.js";
 import type * as private_files from "../private/files.js";
 import type * as private_messages from "../private/messages.js";
+import type * as private_ragMigration from "../private/ragMigration.js";
 import type * as private_plugins from "../private/plugins.js";
 import type * as private_secrets from "../private/secrets.js";
 import type * as private_usage from "../private/usage.js";
@@ -61,6 +63,7 @@ import type * as system_ai_agents_supportAgent from "../system/ai/agents/support
 import type * as system_ai_constants from "../system/ai/constants.js";
 import type * as system_ai_models from "../system/ai/models.js";
 import type * as system_ai_rag from "../system/ai/rag.js";
+import type * as system_ai_ragMigration from "../system/ai/ragMigration.js";
 import type * as system_ai_tools_escalateConversation from "../system/ai/tools/escalateConversation.js";
 import type * as system_ai_tools_resolveConversation from "../system/ai/tools/resolveConversation.js";
 import type * as system_ai_tools_search from "../system/ai/tools/search.js";
@@ -110,6 +113,7 @@ declare const fullApi: ApiFromModules<{
   "lib/extractTextContent": typeof lib_extractTextContent;
   "lib/fileValidation": typeof lib_fileValidation;
   "lib/knowledgeFiles": typeof lib_knowledgeFiles;
+  "lib/ragProvider": typeof lib_ragProvider;
   "lib/limits": typeof lib_limits;
   "lib/money": typeof lib_money;
   "lib/platformAdmin": typeof lib_platformAdmin;
@@ -132,6 +136,7 @@ declare const fullApi: ApiFromModules<{
   "private/feedback": typeof private_feedback;
   "private/files": typeof private_files;
   "private/messages": typeof private_messages;
+  "private/ragMigration": typeof private_ragMigration;
   "private/plugins": typeof private_plugins;
   "private/secrets": typeof private_secrets;
   "private/usage": typeof private_usage;
@@ -153,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "system/ai/constants": typeof system_ai_constants;
   "system/ai/models": typeof system_ai_models;
   "system/ai/rag": typeof system_ai_rag;
+  "system/ai/ragMigration": typeof system_ai_ragMigration;
   "system/ai/tools/escalateConversation": typeof system_ai_tools_escalateConversation;
   "system/ai/tools/resolveConversation": typeof system_ai_tools_resolveConversation;
   "system/ai/tools/search": typeof system_ai_tools_search;

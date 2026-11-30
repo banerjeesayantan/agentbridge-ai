@@ -1,0 +1,239 @@
+import { ConvexError, v } from "convex/values";
+import type { Id } from "../../_generated/dataModel";
+import { internal } from "../../_generated/api";
+import { internalAction, internalMutation, internalQuery } from "../../_generated/server";
+import type { NamespaceId } from "@convex-dev/rag";
+import legacyRag, { cloudflareRag } from "./rag";
+
+export const getStatus = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) =>
+    ctx.db.query("ragMigrations")
+      .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
+      .unique(),
+});
+
+export const getById = internalQuery({
+  args: { migrationId: v.id("ragMigrations") },
+  handler: async (ctx, args) => ctx.db.get(args.migrationId),
+});
+
+export const start = internalMutation({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args): Promise<{ migrationId: Id<"ragMigrations">; status: "running" | "completed" | "failed" }> => {
+    const existing = await ctx.db.query("ragMigrations")
+      .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
+      .unique();
+
+    if (existing && (existing.status === "running" || existing.status === "completed")) {
+      return { migrationId: existing._id, status: existing.status };
+    }
+    if (existing?.status === "failed") {
+      return { migrationId: existing._id, status: "failed" };
+    }
+
+    // Do not begin while an upload is between reservation and RAG commit.
+    const activeUpload = await ctx.db.query("fileUploads")
+      .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
+      .first();
+    if (activeUpload) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Wait for the current knowledge-base upload to finish before starting migration.",
+      });
+    }
+
+    const sourceNamespace = await legacyRag.getNamespace(ctx, { namespace: args.organizationId });
+    const targetNamespace = await cloudflareRag.getOrCreateNamespace(ctx, {
+      namespace: args.organizationId,
+      status: "ready",
+    });
+
+    let expectedCount = 0;
+    if (sourceNamespace) {
+      const sourceEntries = await legacyRag.list(ctx, {
+        namespaceId: sourceNamespace.namespaceId,
+        limit: 1000,
+        status: "ready",
+      });
+      if (!sourceEntries.isDone) {
+        throw new ConvexError({
+          code: "BAD_REQUEST",
+          message: "This knowledge base contains more than 1,000 entries; contact support before migration.",
+        });
+      }
+      expectedCount = sourceEntries.page.length;
+    }
+
+    const now = Date.now();
+    const status = expectedCount > 0 ? "running" : "completed";
+    const values = {
+      organizationId: args.organizationId,
+      status,
+      sourceNamespaceId: sourceNamespace?.namespaceId ?? "",
+      targetNamespaceId: targetNamespace.namespaceId,
+      cursor: undefined,
+      migratedCount: 0,
+      expectedCount,
+      startedAt: now,
+      updatedAt: now,
+      completedAt: status === "completed" ? now : undefined,
+      lastError: undefined,
+    } as const;
+
+    const migrationId = await ctx.db.insert("ragMigrations", values);
+    if (status === "running") {
+      await ctx.scheduler.runAfter(0, internal.system.ai.ragMigration.runBatch, { migrationId });
+    }
+    return { migrationId, status };
+  },
+});
+
+export const runBatch = internalAction({
+  args: { migrationId: v.id("ragMigrations") },
+  handler: async (ctx, args) => {
+    const migration = await ctx.runQuery(internal.system.ai.ragMigration.getById, {
+      migrationId: args.migrationId,
+    });
+    if (!migration || migration.status !== "running") return;
+
+    try {
+      const page = await legacyRag.list(ctx, {
+        namespaceId: migration.sourceNamespaceId as NamespaceId,
+        paginationOpts: { cursor: migration.cursor ?? null, numItems: 1 },
+        status: "ready",
+      });
+      const entry = page.page[0];
+      if (!entry) {
+        await ctx.runMutation(internal.system.ai.ragMigration.complete, { migrationId: args.migrationId });
+        return;
+      }
+
+      const key = entry.key ?? `legacy-entry:${entry.entryId}`;
+      const existing = entry.contentHash
+        ? await cloudflareRag.findEntryByContentHash(ctx, {
+            namespace: migration.organizationId,
+            key,
+            contentHash: entry.contentHash,
+          })
+        : null;
+
+      if (!existing || existing.status !== "ready") {
+        let chunkCount = 0;
+        async function* sourceChunks() {
+          let cursor: string | null = null;
+          while (true) {
+            const chunkPage = await legacyRag.listChunks(ctx, {
+              entryId: entry.entryId,
+              paginationOpts: { cursor, numItems: 50 },
+              order: "asc",
+            });
+            for (const chunk of chunkPage.page) {
+              chunkCount += 1;
+              yield { text: chunk.text, ...(chunk.metadata ? { metadata: chunk.metadata } : {}) };
+            }
+            if (chunkPage.isDone) break;
+            cursor = chunkPage.continueCursor;
+          }
+        }
+
+        const added = await cloudflareRag.add(ctx, {
+          namespace: migration.organizationId,
+          key,
+          title: entry.title,
+          metadata: entry.metadata,
+          importance: entry.importance,
+          filterValues: entry.filterValues,
+          contentHash: entry.contentHash,
+          chunks: sourceChunks(),
+        });
+        if (chunkCount === 0) throw new Error("The legacy entry contained no readable chunks.");
+        if (added.status !== "ready") throw new Error(`Target entry did not become ready (status: ${added.status}).`);
+      }
+
+      await ctx.runMutation(internal.system.ai.ragMigration.advance, {
+        migrationId: args.migrationId,
+        cursor: page.continueCursor,
+        isDone: page.isDone,
+      });
+    } catch (error) {
+      await ctx.runMutation(internal.system.ai.ragMigration.fail, {
+        migrationId: args.migrationId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  },
+});
+
+export const advance = internalMutation({
+  args: { migrationId: v.id("ragMigrations"), cursor: v.string(), isDone: v.boolean() },
+  handler: async (ctx, args) => {
+    const migration = await ctx.db.get(args.migrationId);
+    if (!migration || migration.status !== "running") return;
+    const now = Date.now();
+    const migratedCount = migration.migratedCount + 1;
+    if (args.isDone) {
+      await ctx.db.patch(args.migrationId, {
+        status: "completed",
+        cursor: undefined,
+        migratedCount,
+        updatedAt: now,
+        completedAt: now,
+        lastError: undefined,
+      });
+      return;
+    }
+    await ctx.db.patch(args.migrationId, {
+      cursor: args.cursor,
+      migratedCount,
+      updatedAt: now,
+      lastError: undefined,
+    });
+    await ctx.scheduler.runAfter(0, internal.system.ai.ragMigration.runBatch, { migrationId: args.migrationId });
+  },
+});
+
+export const complete = internalMutation({
+  args: { migrationId: v.id("ragMigrations") },
+  handler: async (ctx, args) => {
+    const migration = await ctx.db.get(args.migrationId);
+    if (!migration || migration.status !== "running") return;
+    const now = Date.now();
+    await ctx.db.patch(args.migrationId, {
+      status: "completed",
+      updatedAt: now,
+      completedAt: now,
+      lastError: undefined,
+    });
+  },
+});
+
+export const fail = internalMutation({
+  args: { migrationId: v.id("ragMigrations"), error: v.string() },
+  handler: async (ctx, args) => {
+    const migration = await ctx.db.get(args.migrationId);
+    if (!migration || migration.status !== "running") return;
+    await ctx.db.patch(args.migrationId, {
+      status: "failed",
+      updatedAt: Date.now(),
+      lastError: args.error.slice(0, 500),
+    });
+  },
+});
+
+export const retry = internalMutation({
+  args: { migrationId: v.id("ragMigrations") },
+  handler: async (ctx, args) => {
+    const migration = await ctx.db.get(args.migrationId);
+    if (!migration || migration.status !== "failed") {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "Migration is not failed." });
+    }
+    await ctx.db.patch(args.migrationId, {
+      status: "running",
+      updatedAt: Date.now(),
+      lastError: undefined,
+    });
+    await ctx.scheduler.runAfter(0, internal.system.ai.ragMigration.runBatch, { migrationId: args.migrationId });
+    return { migrationId: args.migrationId, status: "running" as const };
+  },
+});

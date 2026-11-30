@@ -7,5 +7,6 @@ const app = defineApp();
 
 app.use(agent);
 app.use(rag);
+app.use(rag, { name: "ragCloudflare" });
 
 export default app;

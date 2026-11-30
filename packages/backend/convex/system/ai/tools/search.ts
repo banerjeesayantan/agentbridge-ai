@@ -1,68 +1,44 @@
-import { chatModel } from "../models";
 import { createTool } from "@convex-dev/agent";
-import { generateText } from "ai";
 import z from "zod";
 import { internal } from "../../../_generated/api";
-import { supportAgent } from "../agents/supportAgent";
-import rag from "../rag";
-import { SEARCH_INTERPRETER_PROMPT } from "../constants";
+import { getRagForOrganization } from "../../../lib/ragProvider";
+
+const MAX_KNOWLEDGE_CONTEXT_CHARS = 12_000;
 
 export const search = createTool({
-  description: "Search the knowledge base for relevant information to help answer user questions",
+  description: "Search the organization's knowledge base for relevant information to answer user questions.",
   args: z.object({
-    query: z
-      .string()
-      .describe("The search query to find relevant information")
+    query: z.string().describe("The search query to find relevant information"),
   }),
   handler: async (ctx, args) => {
-    if (!ctx.threadId) {
-      return "Missing thread ID";
-    }
+    if (!ctx.threadId) return "Missing thread ID";
 
     const conversation = await ctx.runQuery(
       internal.system.conversations.getByThreadId,
       { threadId: ctx.threadId },
     );
+    if (!conversation) return "Conversation not found";
 
-    if (!conversation) {
-      return "Conversation not found";
+    const { rag, migrationStatus } = await getRagForOrganization(
+      ctx,
+      conversation.organizationId,
+    );
+    if (migrationStatus === "running") {
+      return "The knowledge base is being migrated to its new embedding model. Please retry shortly.";
+    }
+    if (migrationStatus === "failed") {
+      return "The knowledge base migration needs administrator attention. Please retry later.";
     }
 
-    const orgId = conversation.organizationId;
-
-    const searchResult = await rag.search(ctx, {
-      namespace: orgId,
+    const result = await rag.search(ctx, {
+      namespace: conversation.organizationId,
       query: args.query,
       limit: 5,
     });
 
-    const contextText = `Found results in ${searchResult.entries
-      .map((e) => e.title || null)
-      .filter((t) => t !== null)
-      .join(", ")}. Here is the context:\n\n${searchResult.text}`;
-
-    const response = await generateText({
-      messages: [
-        {
-          role: "system",
-          content: SEARCH_INTERPRETER_PROMPT,
-        },
-        {
-          role: "user",
-          content: `User asked: "${args.query}"\n\nSearch results: ${contextText}`
-        }
-      ],
-      model: chatModel(),
-    });
-
-    await supportAgent.saveMessage(ctx, {
-      threadId: ctx.threadId,
-      message: {
-        role: "assistant",
-        content: response.text,
-      },
-    });
-
-    return response.text;
+    const context = result.text.slice(0, MAX_KNOWLEDGE_CONTEXT_CHARS);
+    return context
+      ? `Relevant knowledge-base context:\n\n${context}`
+      : "No relevant knowledge-base entries were found.";
   },
 });
