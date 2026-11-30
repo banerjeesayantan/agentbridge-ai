@@ -104,6 +104,13 @@ export const runBatch = internalAction({
       migrationId: args.migrationId,
     });
     if (!migration || migration.status !== "running") return;
+    if (!migration.targetNamespace) {
+      await ctx.runMutation(internal.system.ai.ragMigration.fail, {
+        migrationId: args.migrationId,
+        error: "The migration target namespace is missing. Start a fresh migration.",
+      });
+      return;
+    }
 
     try {
       const page = await legacyRag.list(ctx, {
