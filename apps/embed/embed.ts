@@ -11,6 +11,8 @@ interface WidgetConfig {
 
 interface WidgetState {
   initialized: boolean;
+  ready: boolean;
+  error: string | null;
   open: boolean;
   organizationId: string | null;
   position: Position;
@@ -45,6 +47,8 @@ const HIDE_ANIMATION_MS = 300;
 
   let organizationId: string | null = null;
   let installToken: string | null = null;
+  let isReady = false;
+  let initializationError: string | null = null;
   let position: Position = EMBED_CONFIG.DEFAULT_POSITION;
 
   const reduceMotion =
@@ -83,6 +87,8 @@ const HIDE_ANIMATION_MS = 300;
 
   async function render() {
     const generation = ++renderGeneration;
+    isReady = false;
+    initializationError = null;
     const orgId = organizationId!;
     const side = position === 'bottom-right' ? 'right: 20px;' : 'left: 20px;';
     const transition = reduceMotion ? 'none' : 'all 0.2s ease';
@@ -173,6 +179,7 @@ const HIDE_ANIMATION_MS = 300;
       nextButton.remove();
       nextContainer.remove();
       if (generation === renderGeneration) {
+        initializationError = error instanceof Error ? error.message : String(error);
         console.error(`${LOG_PREFIX} could not load the authorized widget.`, error);
       }
       return;
@@ -195,9 +202,20 @@ const HIDE_ANIMATION_MS = 300;
 
     const data = event.data;
     if (!data || typeof data !== 'object') return;
-    const { type, payload } = data as { type?: unknown; payload?: { height?: unknown } };
+    const { type, payload } = data as { type?: unknown; payload?: { height?: unknown; message?: unknown } };
 
     switch (type) {
+      case 'ready':
+        isReady = true;
+        initializationError = null;
+        break;
+      case 'error':
+        isReady = false;
+        initializationError = typeof payload?.message === 'string'
+          ? payload.message.slice(0, 300)
+          : 'Widget initialization failed.';
+        console.error(`${LOG_PREFIX} widget initialization failed.`, initializationError);
+        break;
       case 'close':
         hide();
         break;
@@ -275,6 +293,8 @@ const HIDE_ANIMATION_MS = 300;
     iframe = null;
     button = null;
     installToken = null;
+    isReady = false;
+    initializationError = null;
     isOpen = false;
   }
 
@@ -342,7 +362,14 @@ const HIDE_ANIMATION_MS = 300;
   }
 
   function getState(): WidgetState {
-    return { initialized: isMounted(), open: isOpen, organizationId, position };
+    return {
+      initialized: isMounted(),
+      ready: isReady,
+      error: initializationError,
+      open: isOpen,
+      organizationId,
+      position,
+    };
   }
 
   // Public API. `getState` is additive; init/show/hide/destroy are unchanged.
