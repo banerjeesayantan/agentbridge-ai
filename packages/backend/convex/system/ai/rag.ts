@@ -18,9 +18,8 @@ const cloudflareProvider = createOpenAI({
   compatibility: "compatible",
 });
 
-export const cloudflareEmbeddingModel = cloudflareProvider.embedding(
-  CLOUDFLARE_EMBEDDING_MODEL,
-);
+export const cloudflareEmbeddingModel: ReturnType<typeof cloudflareProvider.embedding> =
+  cloudflareProvider.embedding(CLOUDFLARE_EMBEDDING_MODEL);
 
 const ragComponents = components as typeof components & {
   ragCloudflare: typeof components.rag;
