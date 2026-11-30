@@ -145,7 +145,7 @@ export const runBatch = internalAction({
             });
             for (const chunk of chunkPage.page) {
               chunkCount += 1;
-              yield { text: chunk.text, ...(chunk.metadata ? { metadata: chunk.metadata } : {}) };
+              yield { text: chunk.text, metadata: chunk.metadata ?? {} };
             }
             if (chunkPage.isDone) break;
             cursor = chunkPage.continueCursor;
