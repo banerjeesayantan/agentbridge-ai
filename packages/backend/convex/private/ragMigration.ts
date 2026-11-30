@@ -52,7 +52,7 @@ export const start = action({
 
 export const retry = action({
   args: {},
-  handler: async (ctx): Promise<{ migrationId: Id<"ragMigrations">; status: "running" }> => {
+  handler: async (ctx): Promise<{ migrationId: Id<"ragMigrations">; status: "running" | "completed" | "failed" }> => {
     const auth = await requireRole(ctx, "admin");
     await verifyCloudflareEmbeddings();
     const migration = (await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
