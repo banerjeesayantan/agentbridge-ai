@@ -8,7 +8,7 @@ import {
 } from "@convex-dev/rag";
 import { action, mutation, query, QueryCtx } from "../_generated/server";
 import { extractTextContent } from "../lib/extractTextContent";
-import rag from "../system/ai/rag";
+import { getRagForOrganization } from "../lib/ragProvider";
 import { Id } from "../_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
 import { internal } from "../_generated/api";
@@ -22,9 +22,16 @@ export const deleteFile = mutation({
   },
   handler: async (ctx, args) => {
     const { orgId } = await requireRole(ctx, "admin");
+    const { rag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
+    if (migrationStatus === "running" || migrationStatus === "failed") {
+      throw new ConvexError({
+        code: "SERVICE_UNAVAILABLE",
+        message: "Knowledge-base changes are temporarily paused while the embedding migration runs or needs attention.",
+      });
+    }
 
     const namespace = await rag.getNamespace(ctx, {
-      namespace: orgId,
+      namespace: ragNamespace,
     });
 
     if (!namespace) {
@@ -85,6 +92,12 @@ export const addFile = action({
       key: check.filename,
       limit: entitlements.limits.knowledgeFiles,
     });
+    if (!slot.ok && slot.reason === "migration") {
+      throw new ConvexError({
+        code: "SERVICE_UNAVAILABLE",
+        message: "New knowledge-base uploads are paused while the embedding migration runs or needs attention.",
+      });
+    }
     if (!slot.ok) {
       throw new ConvexError(limitError("knowledge-base file", slot.used, slot.limit, entitlements.periodEnd));
     }
@@ -97,6 +110,14 @@ export const addFile = action({
     let committed = false;
 
     try {
+      const { rag: activeRag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
+      if (migrationStatus === "running" || migrationStatus === "failed") {
+        throw new ConvexError({
+          code: "SERVICE_UNAVAILABLE",
+          message: "New knowledge-base uploads are paused while the embedding migration runs or needs attention.",
+        });
+      }
+
       if (metered) {
         const usage = await ctx.runMutation(internal.system.usage.consume, {
           organizationId: orgId,
@@ -119,10 +140,10 @@ export const addFile = action({
         mimeType: check.mimeType,
       });
 
-      const { entryId, created, replacedEntry } = await rag.add(ctx, {
+      const { entryId, created, replacedEntry } = await activeRag.add(ctx, {
         // SUPER IMPORTANT: What search space to add this to. You cannot search across namespaces,
         // If not added, it will be considered global (we do not want this)
-        namespace: orgId,
+        namespace: ragNamespace,
         text,
         key: check.filename,
         title: check.filename,
@@ -178,7 +199,8 @@ export const getDownloadUrl = action({
   args: { entryId: vEntryId },
   handler: async (ctx, args): Promise<string> => {
     const { orgId } = await requireOrg(ctx);
-    const namespace = await rag.getNamespace(ctx, { namespace: orgId });
+    const { rag, namespace: ragNamespace } = await getRagForOrganization(ctx, orgId);
+    const namespace = await rag.getNamespace(ctx, { namespace: ragNamespace });
     const entry = namespace ? await rag.getEntry(ctx, { entryId: args.entryId }) : null;
     const metadata = entry?.metadata as EntryMetadata | undefined;
     if (!namespace || !entry || metadata?.uploadedBy !== orgId || !metadata.storageId) {
@@ -197,9 +219,10 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const { orgId } = await requireOrg(ctx);
+    const { rag, namespace: ragNamespace } = await getRagForOrganization(ctx, orgId);
 
     const namespace = await rag.getNamespace(ctx, {
-      namespace: orgId,
+      namespace: ragNamespace,
     });
 
     if (!namespace) {

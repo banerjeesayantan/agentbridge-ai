@@ -14,6 +14,19 @@ export const reserveSlot = internalMutation({
   args: { organizationId: v.string(), key: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
     const now = Date.now();
+
+    // Knowledge-base writes are paused while this organization's RAG migration
+    // is running or needs attention. Checked in the SAME transaction as the
+    // reservation: a migration can only start after an upload's reservation is
+    // visible to it, and an upload can only reserve while no migration is active.
+    const migration = await ctx.db
+      .query("ragMigrations")
+      .withIndex("by_organization_id", (q) => q.eq("organizationId", args.organizationId))
+      .unique();
+    if (migration && (migration.status === "running" || migration.status === "failed")) {
+      return { ok: false as const, reason: "migration" as const };
+    }
+
     const existing = await countKnowledgeFiles(ctx, args.organizationId, args.limit);
     const inFlight = await ctx.db
       .query("fileUploads")
@@ -25,7 +38,7 @@ export const reserveSlot = internalMutation({
       .take(args.limit + 1);
 
     const used = existing + inFlight.length;
-    if (used >= args.limit) return { ok: false as const, used, limit: args.limit };
+    if (used >= args.limit) return { ok: false as const, reason: "limit" as const, used, limit: args.limit };
 
     const slotId = await ctx.db.insert("fileUploads", { organizationId: args.organizationId, key: args.key, createdAt: now });
     return { ok: true as const, slotId };

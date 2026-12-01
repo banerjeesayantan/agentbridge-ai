@@ -151,6 +151,25 @@ export default defineSchema({
     .index("by_organization_id", ["organizationId"])
     .index("by_organization_and_message", ["organizationId", "messageId"])
     .index("by_organization_and_created_at", ["organizationId", "createdAt"]),
+  ragMigrations: defineTable({
+    organizationId: v.string(),
+    status: v.union(v.literal("running"), v.literal("completed"), v.literal("failed"), v.literal("cancelled")),
+    sourceNamespaceId: v.string(),
+    targetNamespaceId: v.string(),
+    targetNamespace: v.optional(v.string()),
+    cursor: v.optional(v.string()),
+    migratedCount: v.number(),
+    expectedCount: v.number(),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+    // One batch at a time: the holder's token and expiry (see claimBatch).
+    leaseToken: v.optional(v.string()),
+    leaseExpiresAt: v.optional(v.number()),
+  })
+    .index("by_organization_id", ["organizationId"])
+    .index("by_status", ["status"]),
   ...financeTables,
 });
 
