@@ -1,5 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
+import { isLeaseLive } from "../lib/knowledgeWrites";
 
 const BATCH = 200;
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,12 +43,22 @@ export const purgeEphemeral = internalMutation({
       .withIndex("by_updated_at", (q) => q.lt("updatedAt", now - 2 * DAY))
       .take(BATCH);
     for (const r of buckets) { await ctx.db.delete(r._id); deleted++; }
+    // Abandoned upload reservations only: deletion intents are never purged by
+    // age (the sweeper clears them once the entry is confirmed gone) and a
+    // lease that was renewed and is still live is left alone.
     const uploads = await ctx.db
       .query("fileUploads")
       .withIndex("by_creation_time", (q) => q.lt("_creationTime", now - 60 * 60 * 1000))
+      .filter((q) => q.neq(q.field("kind"), "delete"))
       .take(BATCH);
-    for (const r of uploads) { await ctx.db.delete(r._id); deleted++; }
-    if (buckets.length === BATCH || uploads.length === BATCH) {
+    let uploadsDeleted = 0;
+    for (const r of uploads) {
+      if (isLeaseLive(r, now)) continue;
+      await ctx.db.delete(r._id);
+      deleted++;
+      uploadsDeleted++;
+    }
+    if (buckets.length === BATCH || uploadsDeleted === BATCH) {
       await ctx.scheduler.runAfter(0, internal.system.maintenance.purgeEphemeral, {});
     }
     return { deleted };

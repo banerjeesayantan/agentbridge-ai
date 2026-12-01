@@ -129,10 +129,22 @@ export default defineSchema({
   })
     .index("by_key", ["key"])
     .index("by_updated_at", ["updatedAt"]),
+  // Organization-scoped registry of in-flight knowledge-base writes. One row per
+  // upload (a renewable lease) or per accepted deletion (a durable intent that
+  // stays until the RAG entry is confirmed gone). Migration start/completion
+  // and every upload/delete coordinate by reading this registry transactionally.
   fileUploads: defineTable({
     organizationId: v.string(),
     key: v.string(),
     createdAt: v.number(),
+    kind: v.optional(v.union(v.literal("upload"), v.literal("delete"))),
+    // Uploads: lease expiry, renewed while the action is alive (default createdAt + lease).
+    leaseExpiresAt: v.optional(v.number()),
+    // Deletions: the entry being removed, which RAG instance holds it, and re-drive bookkeeping.
+    entryId: v.optional(v.string()),
+    rag: v.optional(v.union(v.literal("legacy"), v.literal("cloudflare"))),
+    lastDriveAt: v.optional(v.number()),
+    attempts: v.optional(v.number()),
   })    .index("by_organization_id", ["organizationId"])
     .index("by_organization_id_and_created_at", ["organizationId", "createdAt"]),
   feedback: defineTable({
