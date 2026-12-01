@@ -92,6 +92,12 @@ export const addFile = action({
       key: check.filename,
       limit: entitlements.limits.knowledgeFiles,
     });
+    if (!slot.ok && slot.reason === "migration") {
+      throw new ConvexError({
+        code: "SERVICE_UNAVAILABLE",
+        message: "New knowledge-base uploads are paused while the embedding migration runs or needs attention.",
+      });
+    }
     if (!slot.ok) {
       throw new ConvexError(limitError("knowledge-base file", slot.used, slot.limit, entitlements.periodEnd));
     }

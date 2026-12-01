@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import { action, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { requireRole } from "../lib/auth";
+import { isStalled } from "../lib/ragMigrationPolicy";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
   CLOUDFLARE_EMBEDDING_DIMENSION,
@@ -58,10 +59,10 @@ export const retry = action({
     const migration = (await ctx.runQuery(internal.system.ai.ragMigration.getStatus, {
       organizationId: auth.orgId,
     })) as Doc<"ragMigrations"> | null;
-    if (!migration || migration.status !== "failed") {
+    if (!migration || (migration.status !== "failed" && !isStalled(migration, Date.now()))) {
       throw new ConvexError({
         code: "BAD_REQUEST",
-        message: "There is no failed knowledge-base migration to retry.",
+        message: "There is no failed or stalled knowledge-base migration to retry.",
       });
     }
     if (!migration.targetNamespace) {

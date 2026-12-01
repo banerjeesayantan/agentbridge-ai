@@ -164,6 +164,9 @@ export default defineSchema({
     updatedAt: v.number(),
     completedAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
+    // One batch at a time: the holder's token and expiry (see claimBatch).
+    leaseToken: v.optional(v.string()),
+    leaseExpiresAt: v.optional(v.number()),
   })
     .index("by_organization_id", ["organizationId"])
     .index("by_status", ["status"]),
