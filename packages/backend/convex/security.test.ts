@@ -156,16 +156,6 @@ const EXPECTED_PUBLIC_FUNCTIONS = [
   "public/voicePaid:reportCallStarted",
   "public/voiceTrials:authorize",
   "public/widgetSettings:getByOrganizationId",
-  // Convex agent-playground API: NOT identity-based; gated only by an issued playground API key
-  // (see the audit report: it can read every tenant's agent threads, so no key should exist in production)
-  "playground:createThread",
-  "playground:fetchPromptContext",
-  "playground:generateText",
-  "playground:isApiKeyValid",
-  "playground:listAgents",
-  "playground:listMessages",
-  "playground:listThreads",
-  "playground:listUsers",
 ].sort();
 
 describe("public API surface", () => {
