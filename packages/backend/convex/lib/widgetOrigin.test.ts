@@ -35,6 +35,30 @@ describe("widget installation token", () => {
     });
   });
 
+  it("accepts a signed preview claim and rejects a malformed preview flag", async () => {
+    vi.stubEnv("WIDGET_INSTALLATION_SECRET", secret);
+    const now = Date.now();
+    const claims = {
+      organizationId: "org_123456",
+      origin: "https://dashboard.example",
+      issuedAt: now,
+      expiresAt: now + 10 * 60_000,
+      preview: true,
+    };
+    const token = await signWidgetInstallToken(claims);
+    await expect(verifyWidgetInstallToken(token, "org_123456")).resolves.toMatchObject({
+      organizationId: "org_123456",
+      origin: "https://dashboard.example",
+      preview: true,
+    });
+
+    const malformed = await signWidgetInstallToken({
+      ...claims,
+      preview: "true" as unknown as boolean,
+    });
+    await expect(verifyWidgetInstallToken(malformed, "org_123456")).rejects.toThrow();
+  });
+
   it("rejects tampering, a different organization, and a different origin", async () => {
     vi.stubEnv("WIDGET_INSTALLATION_SECRET", secret);
     const now = Date.now();

@@ -6,10 +6,13 @@ type Position = 'bottom-right' | 'bottom-left';
 interface WidgetConfig {
   organizationId?: string;
   position?: Position;
+  installToken?: string;
 }
 
 interface WidgetState {
   initialized: boolean;
+  ready: boolean;
+  error: string | null;
   open: boolean;
   organizationId: string | null;
   position: Position;
@@ -43,6 +46,9 @@ const HIDE_ANIMATION_MS = 300;
   let renderGeneration = 0;
 
   let organizationId: string | null = null;
+  let installToken: string | null = null;
+  let isReady = false;
+  let initializationError: string | null = null;
   let position: Position = EMBED_CONFIG.DEFAULT_POSITION;
 
   const reduceMotion =
@@ -81,6 +87,8 @@ const HIDE_ANIMATION_MS = 300;
 
   async function render() {
     const generation = ++renderGeneration;
+    isReady = false;
+    initializationError = null;
     const orgId = organizationId!;
     const side = position === 'bottom-right' ? 'right: 20px;' : 'left: 20px;';
     const transition = reduceMotion ? 'none' : 'all 0.2s ease';
@@ -143,15 +151,19 @@ const HIDE_ANIMATION_MS = 300;
       `;
 
       nextIframe.title = 'Support chat';
-      if (!EMBED_CONFIG.BOOTSTRAP_URL) throw new Error("VITE_WIDGET_BOOTSTRAP_URL is not configured.");
-      const bootstrapUrl = new URL(EMBED_CONFIG.BOOTSTRAP_URL);
-      bootstrapUrl.searchParams.set("organizationId", orgId);
-      const response = await fetch(bootstrapUrl.toString(), { method: "GET", mode: "cors", credentials: "omit", cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const authorization = await response.json() as { token?: string };
-      if (!authorization.token) throw new Error("Widget authorization response was invalid.");
+      let token = installToken;
+      if (!token) {
+        if (!EMBED_CONFIG.BOOTSTRAP_URL) throw new Error("VITE_WIDGET_BOOTSTRAP_URL is not configured.");
+        const bootstrapUrl = new URL(EMBED_CONFIG.BOOTSTRAP_URL);
+        bootstrapUrl.searchParams.set("organizationId", orgId);
+        const response = await fetch(bootstrapUrl.toString(), { method: "GET", mode: "cors", credentials: "omit", cache: "no-store" });
+        if (!response.ok) throw new Error(await response.text());
+        const authorization = await response.json() as { token?: string };
+        token = authorization.token ?? null;
+      }
+      if (!token) throw new Error("Widget authorization response was invalid.");
       if (generation !== renderGeneration) return;
-      nextIframe.src = buildWidgetUrl(orgId, authorization.token);
+      nextIframe.src = buildWidgetUrl(orgId, token);
       nextIframe.style.cssText = `
         width: 100%;
         height: 100%;
@@ -167,6 +179,7 @@ const HIDE_ANIMATION_MS = 300;
       nextButton.remove();
       nextContainer.remove();
       if (generation === renderGeneration) {
+        initializationError = error instanceof Error ? error.message : String(error);
         console.error(`${LOG_PREFIX} could not load the authorized widget.`, error);
       }
       return;
@@ -189,9 +202,20 @@ const HIDE_ANIMATION_MS = 300;
 
     const data = event.data;
     if (!data || typeof data !== 'object') return;
-    const { type, payload } = data as { type?: unknown; payload?: { height?: unknown } };
+    const { type, payload } = data as { type?: unknown; payload?: { height?: unknown; message?: unknown } };
 
     switch (type) {
+      case 'ready':
+        isReady = true;
+        initializationError = null;
+        break;
+      case 'error':
+        isReady = false;
+        initializationError = typeof payload?.message === 'string'
+          ? payload.message.slice(0, 300)
+          : 'Widget initialization failed.';
+        console.error(`${LOG_PREFIX} widget initialization failed.`, initializationError);
+        break;
       case 'close':
         hide();
         break;
@@ -268,6 +292,9 @@ const HIDE_ANIMATION_MS = 300;
     container = null;
     iframe = null;
     button = null;
+    installToken = null;
+    isReady = false;
+    initializationError = null;
     isOpen = false;
   }
 
@@ -280,6 +307,8 @@ const HIDE_ANIMATION_MS = 300;
   function init(config?: WidgetConfig): boolean {
     const nextOrgId = config?.organizationId ?? organizationId;
     const nextPosition = config?.position ?? position;
+    const nextInstallToken =
+      config?.installToken ?? (nextOrgId === organizationId ? installToken : null);
 
     if (!isValidOrganizationId(nextOrgId)) {
       console.error(
@@ -292,13 +321,19 @@ const HIDE_ANIMATION_MS = 300;
       return false;
     }
 
-    if (isMounted() && nextOrgId === organizationId && nextPosition === position) {
+    if (
+      isMounted() &&
+      nextOrgId === organizationId &&
+      nextPosition === position &&
+      nextInstallToken === installToken
+    ) {
       return true;
     }
 
     const wasOpen = isOpen;
     destroy();
     organizationId = nextOrgId;
+    installToken = nextInstallToken;
     position = nextPosition;
 
     try {
@@ -327,7 +362,14 @@ const HIDE_ANIMATION_MS = 300;
   }
 
   function getState(): WidgetState {
-    return { initialized: isMounted(), open: isOpen, organizationId, position };
+    return {
+      initialized: isMounted(),
+      ready: isReady,
+      error: initializationError,
+      open: isOpen,
+      organizationId,
+      position,
+    };
   }
 
   // Public API. `getState` is additive; init/show/hide/destroy are unchanged.

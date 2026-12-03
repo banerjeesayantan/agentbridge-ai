@@ -10,6 +10,14 @@ import { api } from "@workspace/backend/_generated/api";
 
 type InitStep = "session" | "settings" | "done";
 
+function notifyEmbedHost(type: "ready" | "error", message?: string) {
+  if (window.parent === window) return;
+  window.parent.postMessage(
+    { type, ...(message ? { payload: { message } } : {}) },
+    "*",
+  );
+}
+
 export const WidgetLoadingScreen = ({ organizationId, installToken }: { organizationId: string | null; installToken: string | null }) => {
   const [step, setStep] = useState<InitStep>("session");
   const [sessionValid, setSessionValid] = useState(false);
@@ -27,6 +35,7 @@ export const WidgetLoadingScreen = ({ organizationId, installToken }: { organiza
 
   useEffect(() => {
     if (!organizationId) {
+      notifyEmbedHost("error", "Widget organization ID is missing.");
       setErrorMessage("Widget organization ID is missing.");
       setScreen("error");
       return;
@@ -69,9 +78,11 @@ export const WidgetLoadingScreen = ({ organizationId, installToken }: { organiza
         setWidgetSettings(settings);
         setSettingsLoaded(true);
         setStep("done");
+        notifyEmbedHost("ready");
       })
       .catch(() => {
         if (cancelled) return;
+        notifyEmbedHost("error", "Widget settings could not be authorized. Check the installation token and allowed website origins.");
         setErrorMessage("This website is not authorized to use this widget. Check the allowed website origins in Widget Customization.");
         setScreen("error");
       });

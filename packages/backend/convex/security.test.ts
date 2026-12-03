@@ -156,6 +156,8 @@ const EXPECTED_PUBLIC_FUNCTIONS = [
   "public/voicePaid:reportCallStarted",
   "public/voiceTrials:authorize",
   "public/widgetSettings:getByOrganizationId",
+  // authenticated organization admins only (requireRole(ctx, "admin"))
+  "public/widgetSettings:getPreviewToken",
 ].sort();
 
 describe("public API surface", () => {

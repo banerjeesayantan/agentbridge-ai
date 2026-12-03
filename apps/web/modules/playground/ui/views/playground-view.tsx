@@ -1,6 +1,8 @@
 "use client";
 
 import { useOrganization } from "@clerk/nextjs";
+import { useAction } from "convex/react";
+import { api } from "@workspace/backend/_generated/api";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -16,7 +18,6 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select";
 import { Separator } from "@workspace/ui/components/separator";
-import { SidebarTrigger } from "@workspace/ui/components/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import { cn } from "@workspace/ui/lib/utils";
@@ -31,8 +32,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { EMBED_SCRIPT_URL, INTEGRATIONS, type IntegrationId } from "@/modules/integrations/constants";
+import { useEffect, useRef, useState } from "react";
+import { PLAYGROUND_EMBED_SCRIPT_URL, INTEGRATIONS, type IntegrationId } from "@/modules/integrations/constants";
 import { createScript, type WidgetPosition } from "@/modules/integrations/utils";
 import { CodeBlock } from "@/modules/integrations/ui/components/code-block";
 import {
@@ -80,13 +81,48 @@ const POSITION_LABEL: Record<WidgetPosition, string> = {
 export const PlaygroundView = () => {
   const { organization, isLoaded } = useOrganization();
   const orgId = organization?.id ?? "";
+  const authorizePreview = useAction(api.public.widgetSettings.getPreviewToken);
 
   const [position, setPosition] = useState<WidgetPosition>("bottom-right");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [framework, setFramework] = useState<IntegrationId>("html");
+  const [previewToken, setPreviewToken] = useState<string | null>(null);
+  const [previewTokenError, setPreviewTokenError] = useState<string | null>(null);
 
   const preview = useWidgetPreview();
-  const { bundleStatus, widgetState, lastAction, supportsState, actions } = preview;
+  const { bundleStatus, isInitializing, widgetState, lastAction, supportsState, actions } = preview;
+  const autoInitKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded || !orgId) {
+      setPreviewToken(null);
+      setPreviewTokenError(null);
+      return;
+    }
+    let cancelled = false;
+    setPreviewToken(null);
+    setPreviewTokenError(null);
+    void authorizePreview({ origin: window.location.origin })
+      .then(({ token }) => {
+        if (!cancelled) setPreviewToken(token);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setPreviewTokenError(error instanceof Error ? error.message : "Could not authorize the widget preview.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, orgId, preview.frameKey, authorizePreview]);
+
+  useEffect(() => {
+    if (bundleStatus !== "ready" || !orgId || !previewToken) return;
+    const key = `${preview.frameKey}:${orgId}:${position}`;
+    if (autoInitKey.current === key) return;
+    autoInitKey.current = key;
+    actions.init(orgId, position, previewToken);
+  }, [bundleStatus, orgId, previewToken, position, preview.frameKey, actions.init]);
 
   const ready = bundleStatus === "ready";
   const initialized = widgetState?.initialized ?? false;
@@ -94,7 +130,7 @@ export const PlaygroundView = () => {
 
   // With a bundle that cannot report state we cannot know what is valid, so
   // leave the controls available rather than blocking them on a guess.
-  const canInit = ready && !!orgId;
+  const canInit = ready && !!orgId && !!previewToken && !isInitializing;
   const canShow = ready && (!supportsState || (initialized && !open));
   const canHide = ready && (!supportsState || (initialized && open));
   const canDestroy = ready && (!supportsState || initialized);
@@ -103,11 +139,13 @@ export const PlaygroundView = () => {
     ? null
     : !supportsState
       ? { tone: "warn" as Tone, text: "State unknown" }
-      : initialized
-        ? open
-          ? { tone: "success" as Tone, text: "Open" }
-          : { tone: "neutral" as Tone, text: "Hidden" }
-        : { tone: "neutral" as Tone, text: lastAction === "destroy" ? "Destroyed" : "Not initialized" };
+      : isInitializing
+        ? { tone: "warn" as Tone, text: "Initializing" }
+        : initialized
+          ? open
+            ? { tone: "success" as Tone, text: "Open" }
+            : { tone: "neutral" as Tone, text: "Hidden" }
+          : { tone: "neutral" as Tone, text: lastAction === "destroy" ? "Destroyed" : "Not initialized" };
 
   const bundle = BUNDLE_LABEL[bundleStatus];
 
@@ -115,19 +153,23 @@ export const PlaygroundView = () => {
     ? "Loading organization…"
     : !orgId
       ? "Select an organization to initialize the widget."
-      : bundleStatus === "loading"
-        ? "Waiting for the widget bundle…"
-        : !ready
-          ? "Lifecycle controls are disabled until the bundle loads."
-          : null;
+      : previewTokenError
+        ? `Preview authorization failed: ${previewTokenError}`
+        : !previewToken
+          ? "Preparing secure preview authorization…"
+          : isInitializing
+            ? "Authorizing the widget and waiting for it to mount…"
+            : bundleStatus === "loading"
+              ? "Waiting for the widget bundle…"
+              : !ready
+                ? "Lifecycle controls are disabled until the bundle loads."
+                : null;
 
   const snippet = createScript(framework, orgId || "YOUR_ORGANIZATION_ID", position);
 
   return (
     <div className="flex min-h-svh flex-col bg-muted xl:h-svh xl:overflow-hidden">
       <header className="flex h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-4 py-2">
-        <SidebarTrigger aria-label="Toggle sidebar" />
-        <Separator className="h-5" orientation="vertical" />
         <h1 className="font-semibold text-base">Playground</h1>
         <div aria-live="polite" className="ml-auto flex items-center gap-2">
           <StatusBadge tone={bundle.tone}>{bundle.text}</StatusBadge>
@@ -140,9 +182,9 @@ export const PlaygroundView = () => {
         <Card className="min-h-[520px] gap-0 py-0 xl:min-h-0">
           <CardHeader className="flex flex-row flex-wrap items-center gap-2 border-b px-4 py-3">
             <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Widget lifecycle">
-              <Button disabled={!canInit} onClick={() => actions.init(orgId, position)} size="sm" type="button">
+              <Button disabled={!canInit} onClick={() => actions.init(orgId, position, previewToken ?? undefined)} size="sm" type="button">
                 <PlayIcon />
-                Initialize
+                {isInitializing ? "Initializing…" : "Initialize"}
               </Button>
               <Button disabled={!canShow} onClick={actions.show} size="sm" type="button" variant="outline">
                 <EyeIcon />
@@ -360,8 +402,8 @@ export const PlaygroundView = () => {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Script</span>
-                      <span className="truncate font-mono text-xs" title={EMBED_SCRIPT_URL}>
-                        {EMBED_SCRIPT_URL}
+                      <span className="truncate font-mono text-xs" title={PLAYGROUND_EMBED_SCRIPT_URL}>
+                        {PLAYGROUND_EMBED_SCRIPT_URL}
                       </span>
                     </div>
                   </CardContent>
