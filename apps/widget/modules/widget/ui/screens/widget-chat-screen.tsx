@@ -374,7 +374,7 @@ export const WidgetChatScreen = () => {
                 from={message.role === "user" ? "user" : "assistant"}
               >
                 <AIMessageContent>
-                  <AIResponse>{message.content}</AIResponse>
+                  <AIResponse>{message.parts.filter((part) => part.type === "text").map((part) => part.text).join("")}</AIResponse>
                 </AIMessageContent>
 
                 {message.role === "assistant" && (
