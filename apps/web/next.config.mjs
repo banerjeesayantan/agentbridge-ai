@@ -1,9 +1,11 @@
 import { withSentryConfig } from "@sentry/nextjs";
+import { dashboardHeaders } from "./security-headers.mjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@workspace/ui"],
   devIndicators: false,
+  headers: dashboardHeaders,
 };
 
 export default withSentryConfig(nextConfig, {
