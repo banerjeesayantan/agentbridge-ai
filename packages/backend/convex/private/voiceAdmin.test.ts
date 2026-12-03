@@ -244,13 +244,23 @@ describe("customer voice summary is scoped to the caller's organization", () => 
     await t.mutation(internal.system.voiceWallet.settlePaidCall, {
       eventKey: "kb", providerCallId: "cb", assistantId: "asst_B", costMicro: 9_000_000, overridesDetected: false,
     });
-    await asAdmin(t).mutation(api.private.voiceAdmin.setProviderAccount, { balanceMicro: 123 });
+    // A sentinel that cannot occur by chance inside the 13-digit epoch timestamps the summary
+    // legitimately contains (the old value 123 made this test fail whenever a timestamp had "123" in it).
+    const PROVIDER_BALANCE_SENTINEL = 7_654_321_098;
+    await asAdmin(t).mutation(api.private.voiceAdmin.setProviderAccount, { balanceMicro: PROVIDER_BALANCE_SENTINEL });
 
     const a = await t.withIdentity({ subject: "user_x", orgId: "org_A" }).query(api.private.voiceBilling.summary, {});
     expect(a).toMatchObject({ plan: "pro", status: "available", budgetMicro: 14_750_000, spentMicro: 1_500_000, reservedMicro: 0, remainingMicro: 13_250_000 });
     expect(a.recentCalls).toEqual([{ endedAtMs: expect.any(Number), durationSeconds: 75, chargeMicro: 1_500_000, costStatus: "known" }]);
+    // Exact top-level shape: any added platform/provider field fails this, deterministically.
+    expect(Object.keys(a).sort()).toEqual([
+      "budgetMicro", "pendingCostCalls", "periodEnd", "periodStart", "plan",
+      "recentCalls", "remainingMicro", "reservedMicro", "spentMicro", "status",
+    ]);
     const keys = JSON.stringify(a);
-    for (const leaked of ["balance", "revenue", "asst_", "org_B", "9000000", "123"]) expect(keys).not.toContain(leaked);
+    for (const leaked of ["balance", "revenue", "asst_", "org_B", "9000000", String(PROVIDER_BALANCE_SENTINEL)]) {
+      expect(keys).not.toContain(leaked);
+    }
 
     const b = await t.withIdentity({ subject: "user_y", orgId: "org_B" }).query(api.private.voiceBilling.summary, {});
     expect(b).toMatchObject({ plan: "enterprise", spentMicro: 9_000_000 });
