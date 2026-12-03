@@ -52,6 +52,12 @@ jobs:
       - name: Typecheck widget
         run: pnpm --filter widget typecheck
 
+      - name: Typecheck embed
+        run: pnpm --dir apps/embed exec tsc --noEmit
+
+      - name: Lint all workspaces
+        run: pnpm lint
+
       - name: Validate build configuration
         run: |
           node -e "for (const key of ['NEXT_PUBLIC_CONVEX_URL', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY']) { const value = process.env[key]; if (!value) throw new Error(key + ' is missing'); } const url = new URL(process.env.NEXT_PUBLIC_CONVEX_URL); if (url.protocol !== 'https:') throw new Error('NEXT_PUBLIC_CONVEX_URL must use HTTPS');"

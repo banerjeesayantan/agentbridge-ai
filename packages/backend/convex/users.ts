@@ -1,14 +1,11 @@
-import { query } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 
-// Scaffold leftover: restrict to signed-in users. The `users` table is not
-// otherwise used by the product.
-export const getMany = query({
+// Scaffold leftover. The `users` table is not used by the product and has no
+// tenant column, so exposing it as a PUBLIC query would list every row to any
+// signed-in user of any organization. Internal only: not callable from clients.
+export const getMany = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (identity === null) {
-      throw new Error("Not authenticated");
-    }
-    return await ctx.db.query("users").collect();
+    return await ctx.db.query("users").take(100);
   },
 });
