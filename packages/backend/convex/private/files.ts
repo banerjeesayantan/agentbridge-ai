@@ -8,7 +8,8 @@ import {
 } from "@convex-dev/rag";
 import { action, mutation, query, QueryCtx } from "../_generated/server";
 import { extractTextContent } from "../lib/extractTextContent";
-import { getRagForOrganization } from "../lib/ragProvider";
+import { getRagForOrganization, getRagForOrganizationTx } from "../lib/ragProvider";
+import { DELETE_REDRIVE_MS } from "../lib/knowledgeWrites";
 import { Id } from "../_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
 import { internal } from "../_generated/api";
@@ -22,7 +23,10 @@ export const deleteFile = mutation({
   },
   handler: async (ctx, args) => {
     const { orgId } = await requireRole(ctx, "admin");
-    const { rag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
+    // Read the migration state with ctx.db so it is part of THIS transaction: a
+    // migration start that races this deletion conflicts (OCC) and one of the
+    // two retries against the other's committed state.
+    const { rag, namespace: ragNamespace, migrationStatus, provider } = await getRagForOrganizationTx(ctx, orgId);
     if (migrationStatus === "running" || migrationStatus === "failed") {
       throw new ConvexError({
         code: "SERVICE_UNAVAILABLE",
@@ -63,6 +67,26 @@ export const deleteFile = mutation({
     await rag.deleteAsync(ctx, {
       entryId: args.entryId
     });
+
+    // deleteAsync finishes only the first page of chunk deletion inside this
+    // transaction and queues the rest on the component's workpool; meanwhile the
+    // entry stays "ready" with a partial chunk set. Record a durable intent in
+    // the same transaction so migration cannot start, copy or complete until
+    // the entry is confirmed gone.
+    if (await rag.getEntry(ctx, { entryId: args.entryId })) {
+      await ctx.db.insert("fileUploads", {
+        organizationId: orgId,
+        key: entry.key ?? "",
+        createdAt: Date.now(),
+        kind: "delete",
+        entryId: args.entryId,
+        rag: provider,
+        attempts: 0,
+      });
+      await ctx.scheduler.runAfter(DELETE_REDRIVE_MS, internal.system.fileUploads.sweepDeletions, {
+        organizationId: orgId,
+      });
+    }
   },
 });
 
@@ -110,7 +134,7 @@ export const addFile = action({
     let committed = false;
 
     try {
-      const { rag: activeRag, namespace: ragNamespace, migrationStatus } = await getRagForOrganization(ctx, orgId);
+      const { rag: activeRag, namespace: ragNamespace, migrationStatus, provider } = await getRagForOrganization(ctx, orgId);
       if (migrationStatus === "running" || migrationStatus === "failed") {
         throw new ConvexError({
           code: "SERVICE_UNAVAILABLE",
@@ -131,7 +155,28 @@ export const addFile = action({
         charged = true;
       }
 
+      // Renew the lease and re-confirm routing at each stage boundary and right
+      // before the RAG write: an expired/stale upload must abort, never write
+      // into a namespace a migration has since taken over.
+      const renew = async () => {
+        const r = await ctx.runMutation(internal.system.fileUploads.renewSlot, {
+          slotId: slot.slotId,
+          expectedNamespace: ragNamespace,
+          expectedProvider: provider,
+        });
+        if (!r.ok) {
+          throw new ConvexError({
+            code: "SERVICE_UNAVAILABLE",
+            message:
+              r.reason === "migration"
+                ? "New knowledge-base uploads are paused while the embedding migration runs or needs attention."
+                : "The knowledge base changed while this upload was being prepared. Please retry the upload.",
+          });
+        }
+      };
+
       storageId = await ctx.storage.store(new Blob([args.bytes], { type: check.mimeType }));
+      await renew();
 
       const text = await extractTextContent(ctx, {
         storageId,
@@ -140,6 +185,7 @@ export const addFile = action({
         mimeType: check.mimeType,
       });
 
+      await renew();
       const { entryId, created, replacedEntry } = await activeRag.add(ctx, {
         // SUPER IMPORTANT: What search space to add this to. You cannot search across namespaces,
         // If not added, it will be considered global (we do not want this)

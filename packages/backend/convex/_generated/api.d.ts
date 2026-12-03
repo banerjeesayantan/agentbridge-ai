@@ -18,6 +18,7 @@ import type * as lib_env from "../lib/env.js";
 import type * as lib_extractTextContent from "../lib/extractTextContent.js";
 import type * as lib_fileValidation from "../lib/fileValidation.js";
 import type * as lib_knowledgeFiles from "../lib/knowledgeFiles.js";
+import type * as lib_knowledgeWrites from "../lib/knowledgeWrites.js";
 import type * as lib_ragMigrationPolicy from "../lib/ragMigrationPolicy.js";
 import type * as lib_ragProvider from "../lib/ragProvider.js";
 import type * as lib_limits from "../lib/limits.js";
@@ -114,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   "lib/extractTextContent": typeof lib_extractTextContent;
   "lib/fileValidation": typeof lib_fileValidation;
   "lib/knowledgeFiles": typeof lib_knowledgeFiles;
+  "lib/knowledgeWrites": typeof lib_knowledgeWrites;
   "lib/ragMigrationPolicy": typeof lib_ragMigrationPolicy;
   "lib/ragProvider": typeof lib_ragProvider;
   "lib/limits": typeof lib_limits;
