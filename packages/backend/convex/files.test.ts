@@ -3,7 +3,10 @@ import { api, internal } from "./_generated/api";
 import { extractMock, fakeRagEntries, resetFakeRag } from "./test.mocks";
 import { identity, newT } from "./tenancy.testkit";
 
-vi.mock("./system/ai/rag", async () => ({ default: (await import("./test.mocks")).fakeRag }));
+vi.mock("./system/ai/rag", async () => {
+  const { fakeRag } = await import("./test.mocks");
+  return { default: fakeRag, cloudflareRag: fakeRag };
+});
 vi.mock("./lib/extractTextContent", async () => ({ extractTextContent: (await import("./test.mocks")).extractMock }));
 
 beforeEach(() => {

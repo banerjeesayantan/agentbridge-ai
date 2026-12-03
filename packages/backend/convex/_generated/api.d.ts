@@ -13,6 +13,7 @@ import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib_accounting from "../lib/accounting.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_contactSessionPolicy from "../lib/contactSessionPolicy.js";
 import type * as lib_entitlements from "../lib/entitlements.js";
 import type * as lib_env from "../lib/env.js";
 import type * as lib_extractTextContent from "../lib/extractTextContent.js";
@@ -26,6 +27,8 @@ import type * as lib_polarConfig from "../lib/polarConfig.js";
 import type * as lib_polarMapping from "../lib/polarMapping.js";
 import type * as lib_polarOrder from "../lib/polarOrder.js";
 import type * as lib_polarOrderHandler from "../lib/polarOrderHandler.js";
+import type * as lib_ragMigrationPolicy from "../lib/ragMigrationPolicy.js";
+import type * as lib_ragProvider from "../lib/ragProvider.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_secrets from "../lib/secrets.js";
 import type * as lib_standardWebhooks from "../lib/standardWebhooks.js";
@@ -33,7 +36,7 @@ import type * as lib_vapiCentral from "../lib/vapiCentral.js";
 import type * as lib_vapiJwt from "../lib/vapiJwt.js";
 import type * as lib_vapiWebhook from "../lib/vapiWebhook.js";
 import type * as lib_voiceBudget from "../lib/voiceBudget.js";
-import type * as playground from "../playground.js";
+import type * as lib_widgetOrigin from "../lib/widgetOrigin.js";
 import type * as private_billing from "../private/billing.js";
 import type * as private_contactSessions from "../private/contactSessions.js";
 import type * as private_conversations from "../private/conversations.js";
@@ -41,6 +44,7 @@ import type * as private_feedback from "../private/feedback.js";
 import type * as private_files from "../private/files.js";
 import type * as private_messages from "../private/messages.js";
 import type * as private_plugins from "../private/plugins.js";
+import type * as private_ragMigration from "../private/ragMigration.js";
 import type * as private_secrets from "../private/secrets.js";
 import type * as private_usage from "../private/usage.js";
 import type * as private_vapi from "../private/vapi.js";
@@ -53,7 +57,6 @@ import type * as public_conversations from "../public/conversations.js";
 import type * as public_feedback from "../public/feedback.js";
 import type * as public_messages from "../public/messages.js";
 import type * as public_organizations from "../public/organizations.js";
-import type * as public_secrets from "../public/secrets.js";
 import type * as public_voicePaid from "../public/voicePaid.js";
 import type * as public_voiceTrials from "../public/voiceTrials.js";
 import type * as public_widgetSettings from "../public/widgetSettings.js";
@@ -61,6 +64,7 @@ import type * as system_ai_agents_supportAgent from "../system/ai/agents/support
 import type * as system_ai_constants from "../system/ai/constants.js";
 import type * as system_ai_models from "../system/ai/models.js";
 import type * as system_ai_rag from "../system/ai/rag.js";
+import type * as system_ai_ragMigration from "../system/ai/ragMigration.js";
 import type * as system_ai_tools_escalateConversation from "../system/ai/tools/escalateConversation.js";
 import type * as system_ai_tools_resolveConversation from "../system/ai/tools/resolveConversation.js";
 import type * as system_ai_tools_search from "../system/ai/tools/search.js";
@@ -105,11 +109,13 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/accounting": typeof lib_accounting;
   "lib/auth": typeof lib_auth;
+  "lib/contactSessionPolicy": typeof lib_contactSessionPolicy;
   "lib/entitlements": typeof lib_entitlements;
   "lib/env": typeof lib_env;
   "lib/extractTextContent": typeof lib_extractTextContent;
   "lib/fileValidation": typeof lib_fileValidation;
   "lib/knowledgeFiles": typeof lib_knowledgeFiles;
+  "lib/knowledgeWrites": typeof lib_knowledgeWrites;
   "lib/limits": typeof lib_limits;
   "lib/money": typeof lib_money;
   "lib/platformAdmin": typeof lib_platformAdmin;
@@ -118,6 +124,8 @@ declare const fullApi: ApiFromModules<{
   "lib/polarMapping": typeof lib_polarMapping;
   "lib/polarOrder": typeof lib_polarOrder;
   "lib/polarOrderHandler": typeof lib_polarOrderHandler;
+  "lib/ragMigrationPolicy": typeof lib_ragMigrationPolicy;
+  "lib/ragProvider": typeof lib_ragProvider;
   "lib/rateLimit": typeof lib_rateLimit;
   "lib/secrets": typeof lib_secrets;
   "lib/standardWebhooks": typeof lib_standardWebhooks;
@@ -125,7 +133,7 @@ declare const fullApi: ApiFromModules<{
   "lib/vapiJwt": typeof lib_vapiJwt;
   "lib/vapiWebhook": typeof lib_vapiWebhook;
   "lib/voiceBudget": typeof lib_voiceBudget;
-  playground: typeof playground;
+  "lib/widgetOrigin": typeof lib_widgetOrigin;
   "private/billing": typeof private_billing;
   "private/contactSessions": typeof private_contactSessions;
   "private/conversations": typeof private_conversations;
@@ -133,6 +141,7 @@ declare const fullApi: ApiFromModules<{
   "private/files": typeof private_files;
   "private/messages": typeof private_messages;
   "private/plugins": typeof private_plugins;
+  "private/ragMigration": typeof private_ragMigration;
   "private/secrets": typeof private_secrets;
   "private/usage": typeof private_usage;
   "private/vapi": typeof private_vapi;
@@ -145,7 +154,6 @@ declare const fullApi: ApiFromModules<{
   "public/feedback": typeof public_feedback;
   "public/messages": typeof public_messages;
   "public/organizations": typeof public_organizations;
-  "public/secrets": typeof public_secrets;
   "public/voicePaid": typeof public_voicePaid;
   "public/voiceTrials": typeof public_voiceTrials;
   "public/widgetSettings": typeof public_widgetSettings;
@@ -153,6 +161,7 @@ declare const fullApi: ApiFromModules<{
   "system/ai/constants": typeof system_ai_constants;
   "system/ai/models": typeof system_ai_models;
   "system/ai/rag": typeof system_ai_rag;
+  "system/ai/ragMigration": typeof system_ai_ragMigration;
   "system/ai/tools/escalateConversation": typeof system_ai_tools_escalateConversation;
   "system/ai/tools/resolveConversation": typeof system_ai_tools_resolveConversation;
   "system/ai/tools/search": typeof system_ai_tools_search;
@@ -188,7 +197,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-// Component registry generated with Agent and RAG registered in convex.config.ts.
 export declare const components: {
   agent: {
     apiKeys: {
@@ -2100,6 +2108,348 @@ export declare const components: {
     };
   };
   rag: {
+    chunks: {
+      insert: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          chunks: Array<{
+            content: { metadata?: Record<string, any>; text: string };
+            embedding: Array<number>;
+            searchableText?: string;
+          }>;
+          entryId: string;
+          startOrder: number;
+        },
+        { status: "pending" | "ready" | "replaced" }
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        {
+          entryId: string;
+          order: "desc" | "asc";
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            metadata?: Record<string, any>;
+            order: number;
+            state: "pending" | "ready" | "replaced";
+            text: string;
+          }>;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+          splitCursor?: string | null;
+        }
+      >;
+      replaceChunksPage: FunctionReference<
+        "mutation",
+        "internal",
+        { entryId: string; startOrder: number },
+        { nextStartOrder: number; status: "pending" | "ready" | "replaced" }
+      >;
+    };
+    entries: {
+      add: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          allChunks?: Array<{
+            content: { metadata?: Record<string, any>; text: string };
+            embedding: Array<number>;
+            searchableText?: string;
+          }>;
+          entry: {
+            contentHash?: string;
+            filterValues: Array<{ name: string; value: any }>;
+            importance: number;
+            key?: string;
+            metadata?: Record<string, any>;
+            namespaceId: string;
+            title?: string;
+          };
+          onComplete?: string;
+        },
+        {
+          created: boolean;
+          entryId: string;
+          status: "pending" | "ready" | "replaced";
+        }
+      >;
+      addAsync: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          chunker: string;
+          entry: {
+            contentHash?: string;
+            filterValues: Array<{ name: string; value: any }>;
+            importance: number;
+            key?: string;
+            metadata?: Record<string, any>;
+            namespaceId: string;
+            title?: string;
+          };
+          onComplete?: string;
+        },
+        { created: boolean; entryId: string; status: "pending" | "ready" }
+      >;
+      deleteAsync: FunctionReference<
+        "mutation",
+        "internal",
+        { entryId: string; startOrder: number },
+        null
+      >;
+      deleteByKeyAsync: FunctionReference<
+        "mutation",
+        "internal",
+        { beforeVersion?: number; key: string; namespaceId: string },
+        null
+      >;
+      deleteByKeySync: FunctionReference<
+        "action",
+        "internal",
+        { key: string; namespaceId: string },
+        null
+      >;
+      deleteSync: FunctionReference<
+        "action",
+        "internal",
+        { entryId: string },
+        null
+      >;
+      findByContentHash: FunctionReference<
+        "query",
+        "internal",
+        {
+          contentHash: string;
+          dimension: number;
+          filterNames: Array<string>;
+          key: string;
+          modelId: string;
+          namespace: string;
+        },
+        {
+          contentHash?: string;
+          entryId: string;
+          filterValues: Array<{ name: string; value: any }>;
+          importance: number;
+          key?: string;
+          metadata?: Record<string, any>;
+          replacedAt?: number;
+          status: "pending" | "ready" | "replaced";
+          title?: string;
+        } | null
+      >;
+      get: FunctionReference<
+        "query",
+        "internal",
+        { entryId: string },
+        {
+          contentHash?: string;
+          entryId: string;
+          filterValues: Array<{ name: string; value: any }>;
+          importance: number;
+          key?: string;
+          metadata?: Record<string, any>;
+          replacedAt?: number;
+          status: "pending" | "ready" | "replaced";
+          title?: string;
+        } | null
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        {
+          namespaceId?: string;
+          order?: "desc" | "asc";
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          status: "pending" | "ready" | "replaced";
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            contentHash?: string;
+            entryId: string;
+            filterValues: Array<{ name: string; value: any }>;
+            importance: number;
+            key?: string;
+            metadata?: Record<string, any>;
+            replacedAt?: number;
+            status: "pending" | "ready" | "replaced";
+            title?: string;
+          }>;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+          splitCursor?: string | null;
+        }
+      >;
+      promoteToReady: FunctionReference<
+        "mutation",
+        "internal",
+        { entryId: string },
+        {
+          replacedEntry: {
+            contentHash?: string;
+            entryId: string;
+            filterValues: Array<{ name: string; value: any }>;
+            importance: number;
+            key?: string;
+            metadata?: Record<string, any>;
+            replacedAt?: number;
+            status: "pending" | "ready" | "replaced";
+            title?: string;
+          } | null;
+        }
+      >;
+    };
+    namespaces: {
+      get: FunctionReference<
+        "query",
+        "internal",
+        {
+          dimension: number;
+          filterNames: Array<string>;
+          modelId: string;
+          namespace: string;
+        },
+        null | {
+          createdAt: number;
+          dimension: number;
+          filterNames: Array<string>;
+          modelId: string;
+          namespace: string;
+          namespaceId: string;
+          status: "pending" | "ready" | "replaced";
+          version: number;
+        }
+      >;
+      getOrCreate: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          dimension: number;
+          filterNames: Array<string>;
+          modelId: string;
+          namespace: string;
+          onComplete?: string;
+          status: "pending" | "ready";
+        },
+        { namespaceId: string; status: "pending" | "ready" }
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        {
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          status: "pending" | "ready" | "replaced";
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            createdAt: number;
+            dimension: number;
+            filterNames: Array<string>;
+            modelId: string;
+            namespace: string;
+            namespaceId: string;
+            status: "pending" | "ready" | "replaced";
+            version: number;
+          }>;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+          splitCursor?: string | null;
+        }
+      >;
+      lookup: FunctionReference<
+        "query",
+        "internal",
+        {
+          dimension: number;
+          filterNames: Array<string>;
+          modelId: string;
+          namespace: string;
+        },
+        null | string
+      >;
+      promoteToReady: FunctionReference<
+        "mutation",
+        "internal",
+        { namespaceId: string },
+        {
+          replacedNamespace: null | {
+            createdAt: number;
+            dimension: number;
+            filterNames: Array<string>;
+            modelId: string;
+            namespace: string;
+            namespaceId: string;
+            status: "pending" | "ready" | "replaced";
+            version: number;
+          };
+        }
+      >;
+    };
+    search: {
+      search: FunctionReference<
+        "action",
+        "internal",
+        {
+          chunkContext?: { after: number; before: number };
+          embedding: Array<number>;
+          filters: Array<{ name: string; value: any }>;
+          limit: number;
+          modelId: string;
+          namespace: string;
+          vectorScoreThreshold?: number;
+        },
+        {
+          entries: Array<{
+            contentHash?: string;
+            entryId: string;
+            filterValues: Array<{ name: string; value: any }>;
+            importance: number;
+            key?: string;
+            metadata?: Record<string, any>;
+            replacedAt?: number;
+            status: "pending" | "ready" | "replaced";
+            title?: string;
+          }>;
+          results: Array<{
+            content: Array<{ metadata?: Record<string, any>; text: string }>;
+            entryId: string;
+            order: number;
+            score: number;
+            startOrder: number;
+          }>;
+        }
+      >;
+    };
+  };
+  ragCloudflare: {
     chunks: {
       insert: FunctionReference<
         "mutation",
