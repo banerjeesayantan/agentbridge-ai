@@ -9,7 +9,7 @@ import {
 } from "../../_generated/server";
 import type { NamespaceId } from "@convex-dev/rag";
 import legacyRag, { cloudflareRag } from "./rag";
-import { SLOT_TTL_MS } from "../fileUploads";
+import { listWrites, liveUploads, resolveDeletionIntents } from "../../lib/knowledgeWrites";
 import {
   BATCH_LEASE_MS,
   MAX_MIGRATION_ENTRIES,
@@ -118,15 +118,20 @@ export const start = internalMutation({
       return { migrationId: existing._id, status: "failed" };
     }
 
-    // Do not begin while an upload is between reservation and RAG commit. A
-    // reservation older than the TTL was abandoned (its action crashed) and is
-    // ignored, exactly as `reserveSlot` ignores it when counting.
+    // Do not begin while ANY accepted knowledge-base write is unfinished. This
+    // reads the whole organization registry in this transaction, so an upload
+    // or deletion accepted concurrently conflicts with it instead of racing it.
     const now = Date.now();
-    const activeUpload = await ctx.db.query("fileUploads")
-      .withIndex("by_organization_id_and_created_at", (q) =>
-        q.eq("organizationId", args.organizationId).gt("createdAt", now - SLOT_TTL_MS))
-      .first();
-    if (activeUpload) {
+    //  - deletions: the component may still be deleting chunks in the background
+    //    (the entry stays "ready" but partial), so wait until each is confirmed gone.
+    if ((await resolveDeletionIntents(ctx, args.organizationId, now, { redrive: true })) > 0) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Wait for the pending file deletion to finish before starting migration.",
+      });
+    }
+    //  - uploads: a lease that is expired (never renewed) was abandoned and is ignored.
+    if (liveUploads(await listWrites(ctx, args.organizationId), now).length > 0) {
       throw new ConvexError({
         code: "CONFLICT",
         message: "Wait for the current knowledge-base upload to finish before starting migration.",
@@ -377,6 +382,23 @@ export const complete = internalMutation({
     const migration = await ctx.db.get(args.migrationId);
     const now = Date.now();
     if (!migration || !holdsLease(migration, args, now)) return;
+
+    // Defense in depth: start/delete/upload already prevent these while the
+    // migration runs, but activation must never proceed with an unfinished
+    // knowledge-base write, because the source could still change underneath it.
+    const unfinishedDeletes = await resolveDeletionIntents(ctx, migration.organizationId, now, { redrive: false });
+    const unfinishedUploads = liveUploads(await listWrites(ctx, migration.organizationId), now).length;
+    if (unfinishedDeletes > 0 || unfinishedUploads > 0) {
+      await ctx.db.patch(args.migrationId, {
+        status: "failed",
+        updatedAt: now,
+        lastError:
+          "A knowledge-base write was still in progress, so the organization was not switched. Retry the migration.",
+        leaseToken: undefined,
+        leaseExpiresAt: undefined,
+      });
+      return;
+    }
 
     const [source, target] = await Promise.all([
       listReady(ctx, legacyRag, migration.sourceNamespaceId),

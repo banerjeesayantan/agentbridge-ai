@@ -24,7 +24,8 @@ export function createFakeRag() {
   const entries = new Map<string, Entry>();
   const chunks = new Map<string, Chunk[]>();
   let seq = 0;
-  const calls = { add: 0, delete: 0 };
+  const calls = { add: 0, delete: 0, deleteAsync: 0 };
+  const pendingDeletes = new Set<string>();
   const hooks: {
     /** Runs before each add; throw to simulate a provider failure. */
     beforeAdd?: (n: number, args: { key?: string }) => void | Promise<void>;
@@ -32,6 +33,12 @@ export function createFakeRag() {
     afterAdd?: (n: number, args: { key?: string }) => void | Promise<void>;
     /** Corrupt the chunks that get stored. */
     transformChunks?: (c: Chunk[]) => Chunk[];
+    /**
+     * Model the component's deleteAsync when the entry has more chunks than one
+     * transaction can delete: the first page is removed, the rest is queued, and
+     * the entry stays "ready" with a partial chunk set until finishDeletions().
+     */
+    deferDeletion?: boolean;
   } = {};
 
   const nsName = (namespaceId: string) =>
@@ -135,6 +142,15 @@ export function createFakeRag() {
       chunks.delete(a.entryId);
     },
     async deleteAsync(_c: unknown, a: { entryId: string }) {
+      calls.deleteAsync++;
+      // Mirrors the component, which rejects a missing entry.
+      if (!entries.has(a.entryId)) throw new Error(`Entry ${a.entryId} not found`);
+      if (hooks.deferDeletion) {
+        chunks.set(a.entryId, (chunks.get(a.entryId) ?? []).slice(1));
+        pendingDeletes.add(a.entryId);
+        return;
+      }
+      pendingDeletes.delete(a.entryId);
       entries.delete(a.entryId);
       chunks.delete(a.entryId);
     },
@@ -146,7 +162,7 @@ export function createFakeRag() {
   /** Test helper: insert a ready entry directly (bypasses add semantics). */
   function seed(
     namespace: string,
-    e: { key: string; chunkTexts: string[]; contentHash?: string; title?: string },
+    e: { key: string; chunkTexts: string[]; contentHash?: string; title?: string; metadata?: Record<string, unknown> },
   ) {
     ensureNs(namespace);
     const entryId = `${namespace}:entry_${++seq}`;
@@ -154,7 +170,7 @@ export function createFakeRag() {
       entryId,
       key: e.key,
       title: e.title ?? e.key,
-      metadata: { filename: e.key },
+      metadata: e.metadata ?? { filename: e.key },
       importance: 1,
       filterValues: [],
       contentHash: e.contentHash,
@@ -174,6 +190,14 @@ export function createFakeRag() {
     entries: (namespace?: string) =>
       [...entries.values()].filter((e) => e.status === "ready" && (!namespace || e.namespace === namespace)),
     chunksOf: (entryId: string) => chunks.get(entryId) ?? [],
+    /** Complete every queued (deferred) deletion, as the component's workpool eventually would. */
+    finishDeletions: () => {
+      for (const id of pendingDeletes) {
+        entries.delete(id);
+        chunks.delete(id);
+      }
+      pendingDeletes.clear();
+    },
     removeEntry: (entryId: string) => {
       entries.delete(entryId);
       chunks.delete(entryId);
@@ -185,7 +209,9 @@ export function createFakeRag() {
       seq = 0;
       calls.add = 0;
       calls.delete = 0;
-      hooks.beforeAdd = hooks.afterAdd = hooks.transformChunks = undefined;
+      calls.deleteAsync = 0;
+      pendingDeletes.clear();
+      hooks.beforeAdd = hooks.afterAdd = hooks.transformChunks = hooks.deferDeletion = undefined;
     },
   };
 }

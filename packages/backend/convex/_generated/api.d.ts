@@ -115,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   "lib/extractTextContent": typeof lib_extractTextContent;
   "lib/fileValidation": typeof lib_fileValidation;
   "lib/knowledgeFiles": typeof lib_knowledgeFiles;
+  "lib/knowledgeWrites": typeof lib_knowledgeWrites;
   "lib/limits": typeof lib_limits;
   "lib/money": typeof lib_money;
   "lib/platformAdmin": typeof lib_platformAdmin;
