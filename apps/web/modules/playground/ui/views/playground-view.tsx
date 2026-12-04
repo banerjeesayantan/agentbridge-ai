@@ -168,7 +168,7 @@ export const PlaygroundView = () => {
   const snippet = createScript(framework, orgId || "YOUR_ORGANIZATION_ID", position);
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted xl:h-svh xl:overflow-hidden">
+    <div className="flex min-h-svh flex-col bg-muted 2xl:h-svh 2xl:overflow-hidden">
       <header className="flex h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-4 py-2">
         <h1 className="font-semibold text-base">Playground</h1>
         <div aria-live="polite" className="ml-auto flex items-center gap-2">
@@ -177,11 +177,11 @@ export const PlaygroundView = () => {
         </div>
       </header>
 
-      <div className="grid flex-1 gap-4 p-4 xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_minmax(320px,360px)]">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 p-3 sm:p-4 2xl:min-h-0 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,400px)]">
         {/* Preview canvas */}
-        <Card className="min-h-[520px] gap-0 py-0 xl:min-h-0">
-          <CardHeader className="flex flex-row flex-wrap items-center gap-2 border-b px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Widget lifecycle">
+        <Card className="flex min-h-[520px] min-w-0 flex-col gap-0 overflow-hidden py-0 2xl:min-h-0">
+          <CardHeader className="flex flex-col items-stretch gap-3 border-b px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto" role="toolbar" aria-label="Widget lifecycle">
               <Button disabled={!canInit} onClick={() => actions.init(orgId, position, previewToken ?? undefined)} size="sm" type="button">
                 <PlayIcon />
                 {isInitializing ? "Initializing…" : "Initialize"}
@@ -201,7 +201,7 @@ export const PlaygroundView = () => {
             </div>
             <ToggleGroup
               aria-label="Preview size"
-              className="ml-auto"
+              className="ml-0 shrink-0 self-start sm:ml-auto sm:self-auto"
               onValueChange={(value) => value && setDevice(value as "desktop" | "mobile")}
               type="single"
               value={device}
