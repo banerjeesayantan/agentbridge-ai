@@ -261,7 +261,7 @@ export const PlaygroundView = () => {
         </Card>
 
         {/* Configure / Install / Diagnostics */}
-        <Card className="min-h-[520px] gap-0 py-0 xl:min-h-0">
+        <Card className="flex min-h-[520px] min-w-0 flex-col gap-0 overflow-hidden py-0 2xl:min-h-0">
           <Tabs className="flex min-h-0 flex-1 flex-col gap-0" defaultValue="configure">
             <div className="border-b p-3">
               <TabsList className="grid w-full grid-cols-3">
