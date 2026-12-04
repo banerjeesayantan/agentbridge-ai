@@ -14,23 +14,20 @@ export const DashboardLayout = async ({
   children: React.ReactNode;
 }) => {
   const cookieStore = await cookies();
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <DesktopOnlyGate>
-      <AuthGuard>
-        <OrganizationGuard>
-          <Provider>
-            <SidebarProvider defaultOpen={defaultOpen}>
-              <div className="flex h-svh min-h-0 w-full min-w-0 flex-col overflow-hidden">
-                <DashboardTopbar />
-                <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-                  <DashboardSidebar />
-                  <main className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto">
-                    <DashboardBillingBanner />
-                    <div className="min-h-0 flex-1">{children}</div>
-                  </main>
-                </div>
+    <AuthGuard>
+      <OrganizationGuard>
+        <Provider>
+          <SidebarProvider defaultOpen={defaultOpen} className="h-svh min-h-0 overflow-hidden">
+            <div className="flex h-svh min-h-0 w-full min-w-0 flex-col overflow-hidden">
+              <DashboardTopbar />
+              <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                <DashboardSidebar />
+                <main className="h-full min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+                  {children}
+                </main>
               </div>
             </SidebarProvider>
           </Provider>
