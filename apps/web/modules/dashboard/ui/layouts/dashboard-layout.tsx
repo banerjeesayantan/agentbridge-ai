@@ -1,3 +1,5 @@
+import { DesktopOnlyGate } from "@/modules/dashboard/ui/components/desktop-only-gate";
+import { DashboardBillingBanner } from "@/modules/dashboard/ui/components/dashboard-billing-banner";
 import { AuthGuard } from "@/modules/auth/ui/components/auth-guard";
 import { OrganizationGuard } from "@/modules/auth/ui/components/organization-guard";
 import { DashboardSidebar } from "@/modules/dashboard/ui/components/dashboard-sidebar";
@@ -27,10 +29,10 @@ export const DashboardLayout = async ({
                   {children}
                 </main>
               </div>
-            </div>
-          </SidebarProvider>
-        </Provider>
-      </OrganizationGuard>
-    </AuthGuard>
+            </SidebarProvider>
+          </Provider>
+        </OrganizationGuard>
+      </AuthGuard>
+    </DesktopOnlyGate>
   );
 };
