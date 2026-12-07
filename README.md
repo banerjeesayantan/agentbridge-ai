@@ -70,7 +70,7 @@ agentbridge-ai/
 - Clerk application and organization configuration
 - Convex deployment
 - Groq API key for AI replies
-- OpenAI API key for embedding generation
+- OpenAI API key for embeddings
 
 Optional integrations require their own provider credentials (Polar, Vapi, AWS Secrets Manager and Sentry).
 

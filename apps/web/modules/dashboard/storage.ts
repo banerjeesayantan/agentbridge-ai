@@ -7,7 +7,9 @@ export const dashboardStorage = createJSONStorage(() => ({
   getItem(key: string) {
     const currentValue = localStorage.getItem(key);
     if (currentValue !== null) {
-      localStorage.removeItem(LEGACY_STATUS_FILTER_KEY);
+      if (key === "agentbridge-status-filter") {
+        localStorage.removeItem(LEGACY_STATUS_FILTER_KEY);
+      }
       return currentValue;
     }
 
