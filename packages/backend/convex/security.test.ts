@@ -236,6 +236,15 @@ describe("organization and visitor-session isolation", () => {
   it("lists only conversations owned by the supplied visitor session", async () => {
     const t = newT();
     const data = await seedTenancy(t);
+    // Another visitor in the same organization must not see this conversation.
+    await t.run((ctx) =>
+      ctx.db.insert("conversations", {
+        organizationId: "org_A",
+        contactSessionId: data.sA2,
+        threadId: "thread_A2",
+        status: "unresolved",
+      }),
+    );
 
     const result = await t.query(api.public.conversations.getMany, {
       contactSessionId: data.sA,
