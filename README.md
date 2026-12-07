@@ -92,6 +92,7 @@ At minimum, review:
 - OpenAI API key for embedding generation.
 - Polar credentials and product IDs when enabling billing.
 - Vapi and AWS credentials only when enabling those integrations.
+- Sentry DSN for runtime error reporting; set `SENTRY_AUTH_TOKEN` and the correct `SENTRY_PROJECT` slug only when enabling build-time source-map uploads.
 
 Use [billing and usage setup](docs/billing-and-usage.md) for the Polar webhook and Convex environment configuration.
 

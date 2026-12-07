@@ -36,7 +36,9 @@ const nextConfig = {
 
 export default withSentryConfig(nextConfig, {
   org: "enra-doo-o7",
-  project: "echo-tutorial",
+  // Set this to the actual Sentry project slug when enabling source-map uploads.
+  // Runtime event delivery continues to use the DSN in the Sentry init files.
+  project: process.env.SENTRY_PROJECT,
   silent: !process.env.CI,
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
