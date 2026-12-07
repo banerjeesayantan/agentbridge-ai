@@ -232,6 +232,47 @@ describe("organization and visitor-session isolation", () => {
     expect(conversations.every((conversation) => conversation.organizationId !== "org_B" || conversation.contactSessionId === data.sB)).toBe(true);
   });
 
+
+  it("lists only conversations owned by the supplied visitor session", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    const result = await t.query(api.public.conversations.getMany, {
+      contactSessionId: data.sA,
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+
+    expect(result.page.map((conversation) => conversation._id)).toEqual([data.cA]);
+    expect(result.page.every((conversation) => conversation.contactSessionId === data.sA)).toBe(true);
+  });
+
+  it("rejects expired visitor sessions when listing conversations", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    await expect(
+      t.query(api.public.conversations.getMany, {
+        contactSessionId: data.sAExpired,
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+  });
+
+  it("rejects expired visitor sessions before creating conversations", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    await expect(
+      t.mutation(api.public.conversations.create, {
+        organizationId: "org_A",
+        contactSessionId: data.sAExpired,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    const conversations = await t.run((ctx) => ctx.db.query("conversations").collect());
+    expect(conversations).toHaveLength(2);
+  });
+
   it("allows a visitor and staff member to access their own organization's conversation", async () => {
     const t = newT();
     const data = await seedTenancy(t);
