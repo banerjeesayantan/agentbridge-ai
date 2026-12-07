@@ -872,6 +872,94 @@ describe("plan changes", () => {
   });
 });
 
+describe("unbound provider report reconciliation", () => {
+  it("settles a stale report when its exact reservation is subsequently bound", async () => {
+    const T0 = Date.UTC(2026, 10, 17, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+    const t = newT();
+    const s = await seed(t, T0);
+    const reservation = await openOk(t, s.A1);
+    expect(await settle(t, {
+      providerCallId: "call_1",
+      eventKey: "pending:call_1",
+      costMicro: 300_000,
+    })).toEqual({ ok: true, outcome: "pending_binding" });
+
+    vi.setSystemTime(T0 + 16 * 60 * 1000);
+    await bind(t, reservation.reservationId, "call_1", "asst_A");
+    expect(await t.mutation(internal.system.voiceWallet.reconcileUnboundReports, {}))
+      .toEqual({ unmatched: 0, settled: 1, deferred: 0 });
+    expect(await walletFor(t, "org_A")).toMatchObject({
+      spentMicro: 300_000,
+      reservedMicro: 0,
+    });
+    const rows = await t.run(async (ctx) => ({
+      report: await ctx.db.query("unboundVoiceReports").first(),
+      usage: await ctx.db.query("voiceUsage").collect(),
+      expenses: await ctx.db.query("providerExpenses").collect(),
+    }));
+    expect(rows.report).toMatchObject({ providerCallId: "call_1", status: "settled" });
+    expect(rows.usage).toHaveLength(1);
+    expect(rows.usage[0]).toMatchObject({
+      providerCallId: "call_1",
+      costMicro: 300_000,
+      customerChargeMicro: 300_000,
+      unreserved: false,
+    });
+    expect(rows.expenses).toHaveLength(1);
+    await assertLedgerInvariants(t);
+  });
+
+  it("reconciles late cost for an unmatched call without charging a tenant", async () => {
+    const T0 = Date.UTC(2026, 10, 18, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+    const t = newT();
+    const s = await seed(t, T0);
+    await openOk(t, s.A1);
+    expect(await settle(t, {
+      providerCallId: "call_unmatched",
+      eventKey: "event-without-cost",
+      costMicro: undefined,
+    })).toEqual({ ok: true, outcome: "pending_binding" });
+
+    vi.setSystemTime(T0 + 16 * 60 * 1000);
+    expect(await t.mutation(internal.system.voiceWallet.reconcileUnboundReports, {}))
+      .toEqual({ unmatched: 1, settled: 0, deferred: 0 });
+    expect(await walletFor(t, "org_A")).toMatchObject({
+      spentMicro: 0,
+      reservedMicro: RESERVE,
+    });
+    expect(await settle(t, {
+      providerCallId: "call_unmatched",
+      eventKey: "event-with-cost",
+      costMicro: 400_000,
+      rawCostUsd: 0.4,
+    })).toEqual({ ok: true, outcome: "unreserved_cost_reconciled" });
+
+    const rows = await t.run(async (ctx) => ({
+      usage: await ctx.db.query("voiceUsage")
+        .withIndex("by_provider_call_id", (q) => q.eq("providerCallId", "call_unmatched"))
+        .first(),
+      expense: await ctx.db.query("providerExpenses")
+        .withIndex("by_provider_call_id", (q) => q.eq("providerCallId", "call_unmatched"))
+        .first(),
+      report: await ctx.db.query("unboundVoiceReports")
+        .withIndex("by_provider_call_id", (q) => q.eq("providerCallId", "call_unmatched"))
+        .first(),
+    }));
+    expect(rows.usage).toMatchObject({ costStatus: "known", costMicro: 400_000, unreserved: true });
+    expect(rows.expense).toMatchObject({ costStatus: "known", costMicro: 400_000, unmatched: true });
+    expect(rows.report).toMatchObject({ status: "unmatched", costMicro: 400_000, rawCostUsd: 0.4 });
+    expect(await walletFor(t, "org_A")).toMatchObject({
+      spentMicro: 0,
+      reservedMicro: RESERVE,
+    });
+    await assertLedgerInvariants(t);
+  });
+});
+
 describe("free-demo expense tracking (separate from tenant wallets)", () => {
   it("records the platform's cost against the demo organization without touching any wallet", async () => {
     const t = newT();
