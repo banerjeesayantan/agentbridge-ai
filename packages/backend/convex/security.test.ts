@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import { seed } from "./finance.testkit";
 import { modules } from "./test.setup";
-import { identity, newT, type T } from "./tenancy.testkit";
+import { identity, newT, seedTenancy, type T } from "./tenancy.testkit";
 
 vi.mock("./system/ai/rag", async () => {
   const { fakeRag } = await import("./test.mocks");
@@ -179,5 +179,74 @@ describe("public API surface", () => {
     const mod = (await modules["./users.ts"]!()) as { getMany: { isPublic?: boolean; isInternal?: boolean } };
     expect(mod.getMany.isInternal).toBe(true);
     expect(mod.getMany.isPublic).not.toBe(true);
+  });
+});
+
+
+describe("organization and visitor-session isolation", () => {
+  it("prevents staff from reading or changing another organization's conversation", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    const orgAStaff = t.withIdentity(identity("org_A", "org:member"));
+
+    await expect(
+      orgAStaff.query(api.private.conversations.getOne, { conversationId: data.cB }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    await expect(
+      orgAStaff.mutation(api.private.conversations.updateStatus, {
+        conversationId: data.cB,
+        status: "resolved",
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    const unchanged = await t.run((ctx) => ctx.db.get(data.cB));
+    expect(unchanged?.status).toBe("unresolved");
+  });
+
+  it("prevents a visitor session from reading another session's conversation", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    await expect(
+      t.query(api.public.conversations.getOne, {
+        conversationId: data.cB,
+        contactSessionId: data.sA,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+  });
+
+  it("prevents a visitor session from creating a conversation for another organization", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    await expect(
+      t.mutation(api.public.conversations.create, {
+        organizationId: "org_B",
+        contactSessionId: data.sA,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    const conversations = await t.run((ctx) => ctx.db.query("conversations").collect());
+    expect(conversations).toHaveLength(2);
+    expect(conversations.every((conversation) => conversation.organizationId !== "org_B" || conversation.contactSessionId === data.sB)).toBe(true);
+  });
+
+  it("allows a visitor and staff member to access their own organization's conversation", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    const visitorView = await t.query(api.public.conversations.getOne, {
+      conversationId: data.cA,
+      contactSessionId: data.sA,
+    });
+    expect(visitorView.threadId).toBe(data.threadA);
+
+    const staffView = await t.withIdentity(identity("org_A", "org:member")).query(
+      api.private.conversations.getOne,
+      { conversationId: data.cA },
+    );
+    expect(staffView.organizationId).toBe("org_A");
+    expect(staffView.contactSession.organizationId).toBe("org_A");
   });
 });
