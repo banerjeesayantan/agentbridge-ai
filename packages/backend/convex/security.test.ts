@@ -266,6 +266,18 @@ describe("organization and visitor-session isolation", () => {
     ).rejects.toThrow(/UNAUTHORIZED/);
   });
 
+  it("rejects expired visitor sessions when reading a conversation", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+
+    await expect(
+      t.query(api.public.conversations.getOne, {
+        conversationId: data.cA,
+        contactSessionId: data.sAExpired,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+  });
+
   it("rejects expired visitor sessions before creating conversations", async () => {
     const t = newT();
     const data = await seedTenancy(t);
