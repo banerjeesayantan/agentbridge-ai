@@ -6,6 +6,32 @@ const nextConfig = {
   transpilePackages: ["@workspace/ui"],
   devIndicators: false,
   headers: dashboardHeaders,
+  async redirects() {
+    return [
+      {
+        source: "/widget",
+        destination: "https://agentbridge-widget.vercel.app/",
+        permanent: false,
+      },
+      {
+        source: "/widget/:path*",
+        destination: "https://agentbridge-widget.vercel.app/:path*",
+        permanent: false,
+      },
+    ];
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/widget.js",
+        destination: "https://agentbridge-embed.vercel.app/widget.iife.js",
+      },
+      {
+        source: "/embed/widget.js",
+        destination: "https://agentbridge-embed.vercel.app/widget.iife.js",
+      },
+    ];
+  },
 };
 
 export default withSentryConfig(nextConfig, {
