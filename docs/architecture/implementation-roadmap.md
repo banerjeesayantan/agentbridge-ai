@@ -5,14 +5,16 @@ The roadmap is ordered by dependency and risk. Existing functionality should be 
 ## Phase 0 — Baseline and engineering safety
 
 - [ ] Record the current main commit and establish a feature branch.
-- [ ] Verify install, build, lint and typecheck commands for every workspace.
-- [ ] Add a supported automated test runner and CI workflow.
-- [ ] Add unit tests for entitlement policy, billing event mapping and usage-period calculations.
+- [x] Verify install, build, lint and typecheck commands for every workspace.
+- [x] Add a supported automated test runner and CI workflow.
+- [x] Add unit tests for entitlement policy, billing event mapping and usage-period calculations.
 - [ ] Add a safe environment-variable template and validate required server variables at startup.
 - [ ] Review dependency and secret hygiene.
 - [ ] Document local setup and deployment prerequisites.
 
 **Exit criteria:** a clean checkout can install dependencies, run checks and execute automated tests in CI.
+
+**Verified baseline (2026-12-07):** CI now runs a frozen-lockfile install, backend policy tests, backend Vitest suites, backend/widget/embed typechecks, workspace lint, build-configuration validation and the workspace build. The environment template, complete server-variable validation and comprehensive dependency/secret review remain open; the checked items above do not imply those are finished.
 
 ## Phase 1 — Tenant security and backend contracts
 
