@@ -1,4 +1,5 @@
 import { createJSONStorage } from "jotai/utils";
+import type { Id } from "@workspace/backend/_generated/dataModel";
 
 const LEGACY_CONTACT_SESSION_PREFIX = "echo_contact_session_";
 const CONTACT_SESSION_PREFIX = "agentbridge_contact_session_";
@@ -9,7 +10,7 @@ const legacyKeyFor = (key: string) =>
     : null;
 
 // Move existing contact-session IDs forward so current visitors keep their sessions.
-export const widgetStorage = createJSONStorage(() => ({
+export const widgetStorage = createJSONStorage<Id<"contactSessions"> | null>(() => ({
   getItem(key: string) {
     const currentValue = localStorage.getItem(key);
     const legacyKey = legacyKeyFor(key);

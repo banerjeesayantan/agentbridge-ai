@@ -1,9 +1,10 @@
 import { createJSONStorage } from "jotai/utils";
+import type { Doc } from "@workspace/backend/_generated/dataModel";
 
 const LEGACY_STATUS_FILTER_KEY = "echo-status-filter";
 
 // Preserve the user's existing dashboard filter during the storage-key rename.
-export const dashboardStorage = createJSONStorage(() => ({
+export const dashboardStorage = createJSONStorage<Doc<"conversations">["status"] | "all">(() => ({
   getItem(key: string) {
     const currentValue = localStorage.getItem(key);
     if (currentValue !== null) {
