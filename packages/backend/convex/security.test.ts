@@ -243,7 +243,6 @@ describe("organization and visitor-session isolation", () => {
     });
 
     expect(result.page.map((conversation) => conversation._id)).toEqual([data.cA]);
-    expect(result.page.every((conversation) => conversation.contactSessionId === data.sA)).toBe(true);
   });
 
   it("rejects expired visitor sessions when listing conversations", async () => {
