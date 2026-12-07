@@ -701,6 +701,138 @@ async function settleReport(ctx: MutationCtx, eventKey: string, report: Provider
       return { ok: false as const, code: "RESERVATION_MISMATCH" as const };
     }
 
+    // A later provider delivery may supply cost after an unmatched call was
+    // recorded. Update the platform expense only; never charge a tenant wallet.
+    if (
+      existingUsage.unreserved &&
+      existingUsage.costStatus === "pending" &&
+      report.costMicro !== undefined
+    ) {
+      const expense = await ctx.db
+        .query("providerExpenses")
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
+        .first();
+      if (
+        expense &&
+        (expense.kind !== "paid_call" ||
+          expense.organizationId !== existingUsage.organizationId)
+      ) {
+        console.error("ALERT: unmatched provider expense identity mismatch", {
+          providerCallId: report.providerCallId,
+        });
+        return { ok: false as const, code: "RESERVATION_MISMATCH" as const };
+      }
+      await ctx.db.patch(existingUsage._id, {
+        costStatus: "known",
+        costMicro: report.costMicro,
+        rawCostUsd: report.rawCostUsd,
+      });
+      if (expense) {
+        await ctx.db.patch(expense._id, {
+          costStatus: "known",
+          costMicro: report.costMicro,
+        });
+      } else {
+        await ctx.db.insert("providerExpenses", {
+          kind: "paid_call",
+          providerCallId: report.providerCallId,
+          organizationId: existingUsage.organizationId,
+          costStatus: "known",
+          costMicro: report.costMicro,
+          unmatched: true,
+          createdAt: now,
+        });
+      }
+      const parked = await ctx.db
+        .query("unboundVoiceReports")
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
+        .first();
+      if (parked && parked.costMicro === undefined) {
+        await ctx.db.patch(parked._id, {
+          costMicro: report.costMicro,
+          rawCostUsd: report.rawCostUsd,
+        });
+      }
+      if (!processed) {
+        await ctx.db.insert("processedProviderEvents", {
+          eventKey,
+          provider: "vapi",
+          receivedAt: now,
+        });
+      }
+      return { ok: true as const, outcome: "unreserved_cost_reconciled" as const };
+    }
+
+    // A later provider delivery may supply cost after an unmatched call was
+    // recorded. Update the platform expense only; never charge a tenant wallet.
+    if (
+      existingUsage.unreserved &&
+      existingUsage.costStatus === "pending" &&
+      report.costMicro !== undefined
+    ) {
+      const expense = await ctx.db
+        .query("providerExpenses")
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
+        .first();
+      if (
+        expense &&
+        (expense.kind !== "paid_call" ||
+          expense.organizationId !== existingUsage.organizationId)
+      ) {
+        console.error("ALERT: unmatched provider expense identity mismatch", {
+          providerCallId: report.providerCallId,
+        });
+        return { ok: false as const, code: "RESERVATION_MISMATCH" as const };
+      }
+      await ctx.db.patch(existingUsage._id, {
+        costStatus: "known",
+        costMicro: report.costMicro,
+        rawCostUsd: report.rawCostUsd,
+      });
+      if (expense) {
+        await ctx.db.patch(expense._id, {
+          costStatus: "known",
+          costMicro: report.costMicro,
+        });
+      } else {
+        await ctx.db.insert("providerExpenses", {
+          kind: "paid_call",
+          providerCallId: report.providerCallId,
+          organizationId: existingUsage.organizationId,
+          costStatus: "known",
+          costMicro: report.costMicro,
+          unmatched: true,
+          createdAt: now,
+        });
+      }
+      const parked = await ctx.db
+        .query("unboundVoiceReports")
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
+        .first();
+      if (parked && parked.costMicro === undefined) {
+        await ctx.db.patch(parked._id, {
+          costMicro: report.costMicro,
+          rawCostUsd: report.rawCostUsd,
+        });
+      }
+      if (!processed) {
+        await ctx.db.insert("processedProviderEvents", {
+          eventKey,
+          provider: "vapi",
+          receivedAt: now,
+        });
+      }
+      return { ok: true as const, outcome: "unreserved_cost_reconciled" as const };
+    }
+
     // Unreserved calls are platform expenses and must never debit a tenant.
     if (
       !existingUsage.unreserved &&
@@ -898,14 +1030,59 @@ export const reconcileUnboundReports = internalMutation({
     const cutoff = Date.now() - UNBOUND_REPORT_GRACE_MS;
     const stale = await ctx.db
       .query("unboundVoiceReports")
-      .withIndex("by_status_and_received_at", (q) => q.eq("status", "pending").lte("receivedAt", cutoff))
+      .withIndex("by_status_and_received_at", (q) =>
+        q.eq("status", "pending").lte("receivedAt", cutoff),
+      )
       .take(100);
 
+    let unmatched = 0;
+    let settled = 0;
+    let deferred = 0;
+
     for (const report of stale) {
+      const reservation = await ctx.db
+        .query("voiceCallReservations")
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
+        .first();
+
+      if (reservation) {
+        const providerReport: ProviderReport = {
+          providerCallId: report.providerCallId,
+          assistantId: report.assistantId,
+          costMicro: report.costMicro,
+          rawCostUsd: report.rawCostUsd,
+          durationSeconds: report.durationSeconds,
+          startedAtMs: report.startedAtMs,
+          endedAtMs: report.endedAtMs,
+          endedReason: report.endedReason,
+          overridesDetected: report.overridesDetected,
+        };
+        const result = await settleReport(
+          ctx,
+          "pending:" + report.providerCallId,
+          providerReport,
+        );
+        if (result.ok && result.outcome !== "pending_binding") {
+          await ctx.db.patch(report._id, { status: "settled" });
+          settled++;
+        } else {
+          deferred++;
+          console.error("ALERT: bound Vapi report settlement deferred", {
+            providerCallId: report.providerCallId,
+            code: result.ok ? result.outcome : result.code,
+          });
+        }
+        continue;
+      }
+
       const known = report.costMicro !== undefined;
       const hasUsage = await ctx.db
         .query("voiceUsage")
-        .withIndex("by_provider_call_id", (q) => q.eq("providerCallId", report.providerCallId))
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
         .first();
       if (!hasUsage) {
         await ctx.db.insert("voiceUsage", {
@@ -926,7 +1103,9 @@ export const reconcileUnboundReports = internalMutation({
       }
       const expense = await ctx.db
         .query("providerExpenses")
-        .withIndex("by_provider_call_id", (q) => q.eq("providerCallId", report.providerCallId))
+        .withIndex("by_provider_call_id", (q) =>
+          q.eq("providerCallId", report.providerCallId),
+        )
         .first();
       if (!expense) {
         await ctx.db.insert("providerExpenses", {
@@ -944,8 +1123,9 @@ export const reconcileUnboundReports = internalMutation({
         organizationId: report.organizationId,
       });
       await ctx.db.patch(report._id, { status: "unmatched" });
+      unmatched++;
     }
-    return { unmatched: stale.length };
+    return { unmatched, settled, deferred };
   },
 });
 
