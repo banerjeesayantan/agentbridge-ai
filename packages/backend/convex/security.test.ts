@@ -9,6 +9,14 @@ vi.mock("./system/ai/rag", async () => {
   return { default: fakeRag, cloudflareRag: fakeRag };
 });
 
+// These tests exercise authorization and session scoping, not Agent component storage.
+// Stub message listing so convex-test does not need a registered agent component.
+vi.mock("./system/ai/agents/supportAgent", () => ({
+  supportAgent: {
+    listMessages: vi.fn(async () => ({ page: [], isDone: true, continueCursor: "" })),
+  },
+}));
+
 beforeEach(() => {
   vi.useFakeTimers(); // the scheduled secret write (AWS) must never actually run
   vi.setSystemTime(new Date("2026-12-01T00:00:00Z"));
