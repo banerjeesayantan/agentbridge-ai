@@ -206,6 +206,31 @@ describe("payload handling", () => {
     const t = newT();
     expect((await post(t, "x".repeat(1_000_001))).status).toBe(413);
   });
+
+  it("rejects oversized UTF-8 bodies by byte length, not JavaScript character count", async () => {
+    const t = newT();
+    const body = JSON.stringify({
+      message: { type: "status-update" },
+      padding: "é".repeat(500_000),
+    });
+    expect(body.length).toBeLessThan(1_000_000);
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(1_000_000);
+    const response = await post(t, body);
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: "payload too large" });
+  });
+
+  it("rejects invalid UTF-8 instead of silently replacing malformed bytes", async () => {
+    const t = newT();
+    const invalidUtf8 = new Uint8Array([0x7b, 0x22, 0x78, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]);
+    const response = await t.fetch("/vapi/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${SECRET}` },
+      body: invalidUtf8,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid request body" });
+  });
 });
 
 describe("paid calls", () => {
