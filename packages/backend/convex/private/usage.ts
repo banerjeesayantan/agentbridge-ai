@@ -1,21 +1,14 @@
-import { ConvexError } from "convex/values";
 import { query } from "../_generated/server";
 import { getEntitlements, PLANS } from "../lib/entitlements";
 import { countKnowledgeFiles } from "../lib/knowledgeFiles";
 import { billingConfigured } from "../lib/polarConfig";
+import { requireOrg } from "../lib/auth";
 
 /** Plan, limits and consumption for the caller's current organization. */
 export const summary = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (identity === null) {
-      throw new ConvexError({ code: "UNAUTHORIZED", message: "Identity not found" });
-    }
-    const orgId = identity.orgId as string;
-    if (!orgId) {
-      throw new ConvexError({ code: "UNAUTHORIZED", message: "Organization not found" });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const ent = await getEntitlements(ctx, orgId);
 

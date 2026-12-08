@@ -400,4 +400,69 @@ describe("organization and visitor-session isolation", () => {
     });
     expect(view.threadId).toBe("thread_preview");
   });
+  it("accepts snake_case Clerk organization claims across staff read paths", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    const staff = t.withIdentity({
+      subject: "user_snake",
+      issuer: "https://clerk.test",
+      org_id: "org_A",
+      org_role: "org:member",
+    } as never);
+
+    const conversations = await staff.query(api.private.conversations.getMany, {
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(conversations.page.map((item) => item._id)).toContain(data.cA);
+
+    const messages = await staff.query(api.private.messages.getMany, {
+      threadId: data.threadA,
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(messages.page).toEqual([]);
+
+    const settings = await staff.query(api.private.widgetSettings.getOne, {});
+    expect(settings?.organizationId).toBe("org_A");
+
+    const plugin = await staff.query(api.private.plugins.getOne, { service: "vapi" });
+    expect(plugin).toBeNull();
+
+    const trial = await staff.query(api.private.voiceTrials.status, {});
+    expect(trial.trialUsed).toBe(false);
+
+    const feedback = await staff.query(api.private.feedback.summary, {});
+    expect(feedback.total).toBe(0);
+  });
+
+  it("does not expose a contact session linked to a conversation from another organization", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    const mismatchedConversation = await t.run((ctx) =>
+      ctx.db.insert("conversations", {
+        organizationId: "org_A",
+        contactSessionId: data.sB,
+        threadId: "thread_mismatched_session",
+        status: "unresolved",
+      }),
+    );
+    const staff = t.withIdentity(identity("org_A", "org:member"));
+
+    await expect(
+      staff.query(api.private.conversations.getOne, {
+        conversationId: mismatchedConversation,
+      }),
+    ).rejects.toThrow(/NOT_FOUND/);
+
+    await expect(
+      staff.query(api.private.contactSessions.getOneByConversationId, {
+        conversationId: mismatchedConversation,
+      }),
+    ).rejects.toThrow(/NOT_FOUND/);
+
+    const list = await staff.query(api.private.conversations.getMany, {
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(list.page.map((item) => item._id)).not.toContain(mismatchedConversation);
+  });
+
 });

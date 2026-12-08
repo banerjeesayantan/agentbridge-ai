@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { requireOrg } from "../lib/auth";
 import { query } from "../_generated/server";
 
 export const getOneByConversationId = query({
@@ -6,23 +7,7 @@ export const getOneByConversationId = query({
     conversationId: v.id("conversations"),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Unauthorized",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const conversation = await ctx.db.get(args.conversationId);
 
@@ -41,6 +26,9 @@ export const getOneByConversationId = query({
     }
 
     const contactSession = await ctx.db.get(conversation.contactSessionId);
+    if (!contactSession || contactSession.organizationId !== orgId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Contact Session not found" });
+    }
 
     return contactSession;
   },
