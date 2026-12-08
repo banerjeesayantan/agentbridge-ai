@@ -3,27 +3,12 @@ import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
 import { getSecretValue, parseSecretString } from "../lib/secrets";
 import { ConvexError } from "convex/values";
+import { requireOrg } from "../lib/auth";
 
 export const getAssistants = action({
   args: {},
   handler: async (ctx): Promise<Vapi.Assistant[]> => {
-    const identity = await ctx.auth.getUserIdentity();
-            
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const plugin = await ctx.runQuery(
       internal.system.plugins.getByOrganizationIdAndService,
@@ -74,23 +59,7 @@ export const getAssistants = action({
 export const getPhoneNumbers = action({
   args: {},
   handler: async (ctx): Promise<Vapi.PhoneNumbersListResponseItem[]> => {
-    const identity = await ctx.auth.getUserIdentity();
-            
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const plugin = await ctx.runQuery(
       internal.system.plugins.getByOrganizationIdAndService,
