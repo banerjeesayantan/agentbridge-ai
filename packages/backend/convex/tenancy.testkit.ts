@@ -2,16 +2,29 @@ import { newT, type T } from "./finance.testkit";
 
 export type Tenancy = Awaited<ReturnType<typeof seedTenancy>>;
 
-/** Two active organizations, each with a visitor session and a conversation, plus an expired session. */
+/** Two active organizations, each with an installed widget, visitor sessions and conversations. */
 export async function seedTenancy(t: T) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     const day = 24 * 3600_000;
     for (const org of ["org_A", "org_B"]) {
       await ctx.db.insert("organizations", { clerkOrgId: org, name: org, status: "active", updatedAt: now });
+      await ctx.db.insert("widgetSettings", {
+        organizationId: org,
+        allowedOrigins: [org === "org_A" ? "https://a.example.test" : "https://b.example.test"],
+        greetMessage: "Hello",
+        defaultSuggestions: {},
+        vapiSettings: {},
+      });
     }
     const session = (organizationId: string, expiresAt = now + day) =>
-      ctx.db.insert("contactSessions", { name: "Vi Sitor", email: `v@${organizationId}.test`, organizationId, expiresAt });
+      ctx.db.insert("contactSessions", {
+        name: "Vi Sitor",
+        email: `v@${organizationId}.test`,
+        organizationId,
+        installationOrigin: organizationId === "org_A" ? "https://a.example.test" : "https://b.example.test",
+        expiresAt,
+      });
     const sA = await session("org_A");
     const sA2 = await session("org_A");
     const sB = await session("org_B");
