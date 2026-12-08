@@ -1,6 +1,7 @@
 import { internalMutation } from "../_generated/server";
 import { v } from "convex/values";
 import { getEntitlements } from "../lib/entitlements";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 
 export type TrialReason = "invalid_session" | "use_paid" | "unavailable" | "trial_used" | "trial";
 
@@ -14,7 +15,7 @@ export const authorize = internalMutation({
   handler: async (ctx, args): Promise<{ allowed: boolean; reason: TrialReason; organizationId?: string }> => {
     const now = Date.now();
     const session = await ctx.db.get(args.contactSessionId);
-    if (!session || session.expiresAt <= now) return { allowed: false, reason: "invalid_session" };
+    if (!session || !(await isContactSessionInstallationActive(ctx, session, now))) return { allowed: false, reason: "invalid_session" };
     const organizationId = session.organizationId;
 
     const entitlements = await getEntitlements(ctx, organizationId, now);
