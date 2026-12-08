@@ -16,7 +16,7 @@ export const enhanceResponse = action({
     requestId: v.string(),
   },
   handler: async (ctx, args) => {
-    const { orgId, identity } = await requireOrg(ctx);
+    const { orgId } = await requireOrg(ctx);
 
     if (!process.env.GROQ_API_KEY) {
       throw new ConvexError({
@@ -81,23 +81,7 @@ export const create = mutation({
     conversationId: v.id("conversations"),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId, identity } = await requireOrg(ctx);
 
     const conversation = await ctx.db.get(args.conversationId);
 
@@ -146,23 +130,7 @@ export const getMany = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const conversation = await ctx.db
       .query("conversations")
