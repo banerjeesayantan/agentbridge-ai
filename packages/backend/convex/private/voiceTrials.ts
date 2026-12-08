@@ -1,6 +1,6 @@
 
-import { ConvexError } from "convex/values";
 import { query } from "../_generated/server";
+import { requireOrg } from "../lib/auth";
 
 /**
  * Customer-facing Free voice trial status.
@@ -9,23 +9,7 @@ import { query } from "../_generated/server";
 export const status = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const organizationId = identity.orgId as string | undefined;
-
-    if (!organizationId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId: organizationId } = await requireOrg(ctx);
 
     const demoEnabled = Boolean(
       process.env.VAPI_DEMO_ASSISTANT_ID?.trim(),
