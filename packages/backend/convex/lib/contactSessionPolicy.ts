@@ -20,7 +20,7 @@ export function normalizeContactDetails(
 
   if (
     normalizedEmail.length > 254 ||
-    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
   ) {
     throw new Error("A valid email address is required.");
   }
