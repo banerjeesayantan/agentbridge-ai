@@ -6,10 +6,10 @@ function validateProductionUrl(value: string, name: string): URL {
   try {
     url = new URL(value);
   } catch {
-    throw new Error(`${name} must be a valid absolute URL in production builds.`);
+    throw new Error(\`\${name} must be a valid absolute URL in production builds.\`);
   }
   if (url.protocol !== "https:") {
-    throw new Error(`${name} must use HTTPS in production builds.`);
+    throw new Error(\`\${name} must use HTTPS in production builds.\`);
   }
   return url;
 }
@@ -24,7 +24,7 @@ if (import.meta.env.PROD) {
 
   validateProductionUrl(rawWidgetUrl, "VITE_WIDGET_URL");
   const bootstrapUrl = validateProductionUrl(rawBootstrapUrl, "VITE_WIDGET_BOOTSTRAP_URL");
-  if (bootstrapUrl.pathname.replace(/\\/+$/, "") !== "/widget/bootstrap") {
+  if (bootstrapUrl.pathname.replace(/\/+$/, "") !== "/widget/bootstrap") {
     throw new Error("VITE_WIDGET_BOOTSTRAP_URL must end with /widget/bootstrap.");
   }
 }
