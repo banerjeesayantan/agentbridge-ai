@@ -1,25 +1,14 @@
 /**
  * Polar configuration, read from Convex environment variables only.
- * Nothing here is a secret default and no product ID is invented: an
- * unset variable means that plan is simply not purchasable yet.
+ * No secret or product ID is invented: an unset product ID leaves that plan
+ * unavailable for checkout.
  *
- *   POLAR_ACCESS_TOKEN        organization access token (server-side only)
- *   POLAR_SERVER              "sandbox" | "production" (default "sandbox")
- *   POLAR_WEBHOOK_SECRET      webhook signing secret from Polar
- *   POLAR_PRODUCT_PRO_ID      Polar product ID for the Pro plan
- *   POLAR_PRODUCT_enterprise_ID Polar product ID for the enterprise plan
- *   APP_URL                   public dashboard URL for checkout redirects
- */
-
-/**
- * Polar configuration, read from Convex environment variables only.
- *
- * POLAR_ACCESS_TOKEN          Server-side Polar access token
- * POLAR_SERVER                "sandbox" | "production"
+ * POLAR_ACCESS_TOKEN          Server-side Polar organization access token
+ * POLAR_SERVER                "sandbox" | "production" (default "sandbox")
  * POLAR_WEBHOOK_SECRET        Polar webhook signing secret
  * POLAR_PRODUCT_PRO_ID        Polar Pro product ID
  * POLAR_PRODUCT_ENTERPRISE_ID Polar Enterprise product ID
- * APP_URL                     Public dashboard URL
+ * APP_URL                     Public dashboard URL for checkout redirects
  */
 
 import type { PaidPlanKey } from "./entitlements";

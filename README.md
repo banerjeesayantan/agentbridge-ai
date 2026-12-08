@@ -82,19 +82,28 @@ pnpm install --frozen-lockfile
 
 ### Configure environment
 
-Configure the required variables in the relevant application and Convex deployment. Do not commit real credentials.
+Configure variables in the relevant application and Convex deployment. Do not commit real credentials.
 
-At minimum, review:
+Copy the appropriate example file to `.env.local` in each app directory and replace the placeholders:
 
-- Clerk publishable/secret keys and Convex JWT issuer domain.
-- Convex deployment URL.
+- `apps/web/.env.example` — dashboard Convex, Clerk and embed-script URLs.
+- `apps/widget/.env.example` — customer widget Convex URL.
+- `apps/embed/.env.example` — widget URL and Convex bootstrap endpoint.
+
+The Convex server-side variables are configured in the Convex dashboard, not exposed to browser bundles. Review:
+
+- Clerk JWT issuer, secret key and webhook secret.
+- `WIDGET_INSTALLATION_SECRET` for signed widget installation tokens.
 - Groq API key and optional chat model override.
 - OpenAI API key for embedding generation.
-- Polar credentials and product IDs when enabling billing.
-- Vapi and AWS credentials only when enabling those integrations.
+- Polar credentials and Pro/Enterprise product IDs when enabling billing.
+- Cloudflare credentials when enabling RAG migration.
+- Vapi and AWS credentials only when enabling voice integrations.
 - Sentry DSN for runtime error reporting; set `SENTRY_AUTH_TOKEN` and the correct `SENTRY_PROJECT` slug only when enabling build-time source-map uploads.
 
-Use [billing and usage setup](docs/billing-and-usage.md) for the Polar webhook and Convex environment configuration.
+Production embed builds require HTTPS `VITE_WIDGET_URL` and `VITE_WIDGET_BOOTSTRAP_URL` values. The build fails rather than shipping localhost or an empty bootstrap endpoint.
+
+Use [billing and usage setup](docs/billing-and-usage.md) for Polar configuration and the list of server-side integration variables.
 
 ### Run locally
 
