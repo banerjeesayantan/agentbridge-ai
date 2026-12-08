@@ -9,6 +9,7 @@ import { saveMessage } from "@convex-dev/agent";
 import { search } from "../system/ai/tools/search";
 import { RATE, INPUT, assertText } from "../lib/limits";
 import { rateLimited } from "../lib/rateLimit";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 
 export const create = action({
   args: {
@@ -27,7 +28,7 @@ export const create = action({
       }
     );
 
-    if (!contactSession || contactSession.expiresAt < Date.now()) {
+    if (!contactSession || !(await ctx.runQuery(internal.system.contactSessions.isInstallationActive, { contactSessionId: args.contactSessionId }))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid session",
@@ -160,7 +161,7 @@ export const getMany = query({
   handler: async (ctx, args) => {
     const contactSession = await ctx.db.get(args.contactSessionId);
 
-    if (!contactSession || contactSession.expiresAt < Date.now()) {
+    if (!contactSession || !(await isContactSessionInstallationActive(ctx, contactSession))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid session",
