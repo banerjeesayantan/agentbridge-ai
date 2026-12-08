@@ -20,6 +20,7 @@ export interface OrgAuth {
   orgId: string;
   role: Role;
   userId: string;
+  identity: UserIdentity;
 }
 
 type AuthCtx = { auth: { getUserIdentity(): Promise<UserIdentity | null> } };
@@ -41,7 +42,7 @@ export async function requireOrg(ctx: AuthCtx): Promise<OrgAuth> {
   if (!identity) throw new ConvexError({ code: "UNAUTHORIZED", message: "Identity not found" });
   const orgId = orgIdFromIdentity(identity as unknown as Record<string, unknown>);
   if (!orgId) throw new ConvexError({ code: "UNAUTHORIZED", message: "Organization not found" });
-  return { orgId, role: roleFromIdentity(identity as unknown as Record<string, unknown>), userId: identity.subject };
+  return { orgId, role: roleFromIdentity(identity as unknown as Record<string, unknown>), userId: identity.subject, identity };
 }
 
 export async function requireRole(ctx: AuthCtx, min: Role): Promise<OrgAuth> {
