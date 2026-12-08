@@ -65,7 +65,7 @@ export const submit = mutation({
     // Validate the visitor session.
     const contactSession = await ctx.db.get(args.contactSessionId);
 
-    if (!contactSession || contactSession.expiresAt < now) {
+    if (!contactSession || !(await isContactSessionInstallationActive(ctx, contactSession, now))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid or expired session.",
