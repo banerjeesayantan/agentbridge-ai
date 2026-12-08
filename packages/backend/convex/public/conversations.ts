@@ -5,6 +5,7 @@ import { supportAgent } from "../system/ai/agents/supportAgent";
 import { MessageDoc, saveMessage } from "@convex-dev/agent";
 import { paginationOptsValidator } from "convex/server";
 import { RATE } from "../lib/limits";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 import { enforceRateLimit } from "../lib/rateLimit";
 
 export const getMany = query({
@@ -15,7 +16,7 @@ export const getMany = query({
   handler: async (ctx, args) => {
     const contactSession = await ctx.db.get(args.contactSessionId);
 
-    if (!contactSession || contactSession.expiresAt < Date.now()) {
+    if (!contactSession || !(await isContactSessionInstallationActive(ctx, contactSession))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid session",
@@ -69,7 +70,7 @@ export const getOne = query({
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.contactSessionId);
 
-    if (!session || session.expiresAt < Date.now()) {
+    if (!session || !(await isContactSessionInstallationActive(ctx, session))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid session",
