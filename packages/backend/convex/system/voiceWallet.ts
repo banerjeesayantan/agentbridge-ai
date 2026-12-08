@@ -6,6 +6,7 @@ import {
   type MutationCtx,
 } from "../_generated/server";
 import { getEntitlements } from "../lib/entitlements";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 import { isMicro } from "../lib/money";
 import { holdDeadline, readVoiceBudgetConfig } from "../lib/voiceBudget";
 
@@ -324,7 +325,7 @@ export const reserveCall = internalMutation({
 
     const session = await ctx.db.get(args.contactSessionId);
 
-    if (!session || session.expiresAt <= now) {
+    if (!session || !(await isContactSessionInstallationActive(ctx, session, now))) {
       return deny("SESSION_INVALID");
     }
 
@@ -597,6 +598,10 @@ export const getReservationForBinding = internalQuery({
     contactSessionId: v.id("contactSessions"),
   },
   handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.contactSessionId);
+    if (!session || !(await isContactSessionInstallationActive(ctx, session))) {
+      return { ok: false as const, code: "UNKNOWN_RESERVATION" as const };
+    }
     const reservation = await ctx.db.get(args.reservationId);
     if (!reservation || reservation.contactSessionId !== args.contactSessionId) {
       return { ok: false as const, code: "UNKNOWN_RESERVATION" as const };
