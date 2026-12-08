@@ -40,6 +40,21 @@ export async function seed(t: T, now = Date.now()) {
         currentPeriodStart: now - 10 * DAY,
         currentPeriodEnd: now + 20 * DAY,
       });
+    for (const organizationId of ["org_A", "org_B", "org_F"]) {
+      await ctx.db.insert("organizations", {
+        clerkOrgId: organizationId,
+        name: organizationId,
+        status: "active",
+        updatedAt: now,
+      });
+      await ctx.db.insert("widgetSettings", {
+        organizationId,
+        allowedOrigins: [`https://${organizationId.toLowerCase()}.widget.example`],
+        greetMessage: "Hello",
+        defaultSuggestions: {},
+        vapiSettings: {},
+      });
+    }
     await sub("org_A", "pro");
     await sub("org_B", "enterprise");
 
@@ -48,6 +63,7 @@ export async function seed(t: T, now = Date.now()) {
         name: "V",
         email: "v@example.com",
         organizationId,
+        installationOrigin: `https://${organizationId.toLowerCase()}.widget.example`,
         expiresAt,
       });
     const A1 = await visitor("org_A");
