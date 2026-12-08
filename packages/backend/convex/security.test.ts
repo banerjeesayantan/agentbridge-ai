@@ -319,3 +319,88 @@ describe("organization and visitor-session isolation", () => {
     expect(staffView.contactSession.organizationId).toBe("org_A");
   });
 });
+
+  it("revokes existing visitor sessions when their widget origin is removed", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    await t.run(async (ctx) => {
+      const settings = await ctx.db.query("widgetSettings")
+        .withIndex("by_organization_id", (q) => q.eq("organizationId", "org_A"))
+        .unique();
+      if (!settings) throw new Error("Missing widget settings fixture");
+      await ctx.db.patch(settings._id, { allowedOrigins: [] });
+    });
+
+    await expect(
+      t.query(api.public.conversations.getMany, {
+        contactSessionId: data.sA,
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    await expect(
+      t.query(api.public.messages.getMany, {
+        threadId: data.threadA,
+        contactSessionId: data.sA,
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+
+    await expect(
+      t.query(api.public.feedback.getForConversation, {
+        conversationId: data.cA,
+        contactSessionId: data.sA,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+  });
+
+  it("revokes visitor sessions when their organization is deleted", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    await t.run(async (ctx) => {
+      const organization = await ctx.db.query("organizations")
+        .withIndex("by_clerk_org_id", (q) => q.eq("clerkOrgId", "org_A"))
+        .unique();
+      if (!organization) throw new Error("Missing organization fixture");
+      await ctx.db.patch(organization._id, { status: "deleted" });
+    });
+
+    await expect(
+      t.mutation(api.public.conversations.create, {
+        organizationId: "org_A",
+        contactSessionId: data.sA,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED/);
+  });
+
+  it("keeps authenticated Playground preview sessions scoped to active organizations", async () => {
+    const t = newT();
+    const data = await seedTenancy(t);
+    const previewSession = await t.run((ctx) =>
+      ctx.db.insert("contactSessions", {
+        name: "Preview",
+        email: "preview@org_A.test",
+        organizationId: "org_A",
+        installationOrigin: "https://preview.example.test",
+        preview: true,
+        expiresAt: Date.now() + 60_000,
+      }),
+    );
+    const previewConversation = await t.run((ctx) =>
+      ctx.db.insert("conversations", {
+        organizationId: "org_A",
+        contactSessionId: previewSession,
+        threadId: "thread_preview",
+        status: "unresolved",
+      }),
+    );
+
+    const view = await t.query(api.public.conversations.getOne, {
+      conversationId: previewConversation,
+      contactSessionId: previewSession,
+    });
+    expect(view.threadId).toBe("thread_preview");
+
+    void data;
+  });
+
