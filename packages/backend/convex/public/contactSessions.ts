@@ -2,7 +2,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { action, mutation } from "../_generated/server";
-import { isContactSessionActive } from "../lib/contactSessionPolicy";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 import { RATE, INPUT, assertText, assertEmail, assertOrgId } from "../lib/limits";
 import { verifyWidgetInstallToken } from "../lib/widgetOrigin";
 import { rateLimited } from "../lib/rateLimit";
@@ -54,7 +54,7 @@ export const create = action({
 
     return await ctx.runMutation(
       internal.system.contactSessions.create,
-      { name, email, organizationId, installationOrigin: claims.origin, metadata: args.metadata },
+      { name, email, organizationId, installationOrigin: claims.origin, preview: claims.preview ?? false, metadata: args.metadata },
     );
   },
 });
@@ -69,26 +69,13 @@ export const validate = mutation({
   },
   handler: async (ctx, args): Promise<{ valid: boolean }> => {
     const contactSession = await ctx.db.get(args.contactSessionId);
-
-    if (
-      !contactSession ||
-      !isContactSessionActive(contactSession.expiresAt, Date.now())
-    ) {
-      return { valid: false };
-    }
+    if (!contactSession) return { valid: false };
 
     const claims = await verifyWidgetInstallToken(args.installToken, contactSession.organizationId);
-    const organization = await ctx.db.query("organizations")
-      .withIndex("by_clerk_org_id", (q) => q.eq("clerkOrgId", contactSession.organizationId))
-      .first();
-    const settings = await ctx.db.query("widgetSettings")
-      .withIndex("by_organization_id", (q) => q.eq("organizationId", contactSession.organizationId))
-      .unique();
     if (
-      organization?.status !== "active" ||
-      !contactSession.installationOrigin ||
       claims.origin !== contactSession.installationOrigin ||
-      (!claims.preview && !(settings?.allowedOrigins ?? []).includes(claims.origin))
+      (claims.preview ?? false) !== (contactSession.preview ?? false) ||
+      !(await isContactSessionInstallationActive(ctx, contactSession))
     ) return { valid: false };
 
     return { valid: true };
