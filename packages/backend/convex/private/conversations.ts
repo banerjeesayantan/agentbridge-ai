@@ -4,6 +4,7 @@ import { supportAgent } from "../system/ai/agents/supportAgent";
 import { MessageDoc } from "@convex-dev/agent";
 import { paginationOptsValidator, PaginationResult } from "convex/server";
 import { Doc } from "../_generated/dataModel";
+import { requireOrg } from "../lib/auth";
 
 export const updateStatus = mutation({
   args: {
@@ -16,23 +17,7 @@ export const updateStatus = mutation({
   },
 
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const conversation = await ctx.db.get(args.conversationId);
 
@@ -62,23 +47,7 @@ export const getOne = query({
   },
 
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     const conversation = await ctx.db.get(args.conversationId);
 
@@ -100,7 +69,7 @@ export const getOne = query({
       conversation.contactSessionId
     );
 
-    if (!contactSession) {
+    if (!contactSession || contactSession.organizationId !== orgId) {
       throw new ConvexError({
         code: "NOT_FOUND",
         message: "Contact Session not found",
@@ -127,23 +96,7 @@ export const getMany = query({
   },
 
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (identity === null) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Identity not found",
-      });
-    }
-
-    const orgId = identity.orgId as string;
-
-    if (!orgId) {
-      throw new ConvexError({
-        code: "UNAUTHORIZED",
-        message: "Organization not found",
-      });
-    }
+    const { orgId } = await requireOrg(ctx);
 
     let conversations: PaginationResult<Doc<"conversations">>;
 
@@ -178,7 +131,7 @@ export const getMany = query({
           conversation.contactSessionId
         );
 
-        if (!contactSession) {
+        if (!contactSession || contactSession.organizationId !== orgId) {
           return null;
         }
 
