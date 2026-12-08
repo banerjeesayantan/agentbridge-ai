@@ -1,35 +1,14 @@
 import { ConvexError } from "convex/values";
 import { query } from "../_generated/server";
-import type { QueryCtx } from "../_generated/server";
 import { getEntitlements } from "../lib/entitlements";
+import { requireOrg } from "../lib/auth";
 
-async function requireOrganization(ctx: QueryCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-
-  if (!identity) {
-    throw new ConvexError({
-      code: "UNAUTHORIZED",
-      message: "Identity not found.",
-    });
-  }
-
-  const organizationId = identity.orgId as string;
-
-  if (!organizationId) {
-    throw new ConvexError({
-      code: "UNAUTHORIZED",
-      message: "Organization not found.",
-    });
-  }
-
-  return organizationId;
-}
 
 export const summary = query({
   args: {},
 
   handler: async (ctx) => {
-    const organizationId = await requireOrganization(ctx);
+    const { orgId: organizationId } = await requireOrg(ctx);
     const entitlements = await getEntitlements(ctx, organizationId);
 
     // Bound the dashboard query to prevent unbounded reads.
@@ -81,7 +60,7 @@ export const exportAll = query({
   args: {},
 
   handler: async (ctx) => {
-    const organizationId = await requireOrganization(ctx);
+    const { orgId: organizationId } = await requireOrg(ctx);
     const entitlements = await getEntitlements(ctx, organizationId);
 
     if (entitlements.plan === "free") {
