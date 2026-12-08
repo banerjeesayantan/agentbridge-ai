@@ -91,6 +91,8 @@ export default defineSchema({
     email: v.string(),
     organizationId: v.string(),
     installationOrigin: v.optional(v.string()),
+    // Sessions minted from an authenticated Playground preview token are not subject to the public origin allowlist.
+    preview: v.optional(v.boolean()),
     expiresAt: v.number(),
     metadata: v.optional(v.object({
       userAgent: v.optional(v.string()),
