@@ -60,7 +60,21 @@ jobs:
 
       - name: Validate build configuration
         run: |
-          node -e "for (const key of ['NEXT_PUBLIC_CONVEX_URL', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY']) { const value = process.env[key]; if (!value) throw new Error(key + ' is missing'); } const url = new URL(process.env.NEXT_PUBLIC_CONVEX_URL); if (url.protocol !== 'https:') throw new Error('NEXT_PUBLIC_CONVEX_URL must use HTTPS');"
+          node <<'NODE'
+          const fs = require("node:fs");
+          for (const key of ["NEXT_PUBLIC_CONVEX_URL", "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"]) {
+            if (!process.env[key]) throw new Error(key + " is missing");
+          }
+          const convexUrl = new URL(process.env.NEXT_PUBLIC_CONVEX_URL);
+          if (convexUrl.protocol !== "https:" || !convexUrl.hostname.endsWith(".convex.cloud")) {
+            throw new Error("NEXT_PUBLIC_CONVEX_URL must be an HTTPS Convex deployment URL.");
+          }
+          const bootstrapUrl = new URL(convexUrl.toString());
+          bootstrapUrl.hostname = bootstrapUrl.hostname.replace(/\\.convex\\.cloud$/, ".convex.site");
+          bootstrapUrl.pathname = "/widget/bootstrap";
+          fs.appendFileSync(process.env.GITHUB_ENV, "VITE_WIDGET_URL=https://agentbridge-widget.vercel.app\\n");
+          fs.appendFileSync(process.env.GITHUB_ENV, "VITE_WIDGET_BOOTSTRAP_URL=" + bootstrapUrl.toString() + "\\n");
+          NODE
         env:
           NEXT_PUBLIC_CONVEX_URL: ${{ vars.NEXT_PUBLIC_CONVEX_URL }}
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
