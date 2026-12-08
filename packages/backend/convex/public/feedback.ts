@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { components } from "../_generated/api";
 import { getEntitlements } from "../lib/entitlements";
+import { isContactSessionInstallationActive } from "../lib/contactSessionPolicy";
 
 
 export const getForConversation = query({
@@ -15,7 +16,7 @@ export const getForConversation = query({
 
     const contactSession = await ctx.db.get(args.contactSessionId);
 
-    if (!contactSession || contactSession.expiresAt < now) {
+    if (!contactSession || !(await isContactSessionInstallationActive(ctx, contactSession, now))) {
       throw new ConvexError({
         code: "UNAUTHORIZED",
         message: "Invalid or expired session.",
