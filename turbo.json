@@ -5,7 +5,16 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": [
+        "NEXT_PUBLIC_CONVEX_URL",
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_EMBED_SCRIPT_URL",
+        "VITE_WIDGET_URL",
+        "VITE_WIDGET_BOOTSTRAP_URL",
+        "SENTRY_AUTH_TOKEN",
+        "SENTRY_PROJECT"
+      ]
     },
     "lint": {
       "dependsOn": ["^lint"]
