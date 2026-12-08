@@ -72,6 +72,8 @@ jobs:
           const bootstrapUrl = new URL(convexUrl.toString());
           bootstrapUrl.hostname = bootstrapUrl.hostname.slice(0, -suffix.length) + ".convex.site";
           bootstrapUrl.pathname = "/widget/bootstrap";
+          bootstrapUrl.search = "";
+          bootstrapUrl.hash = "";
           fs.appendFileSync(process.env.GITHUB_ENV, "VITE_WIDGET_URL=https://agentbridge-widget.vercel.app\n");
           fs.appendFileSync(process.env.GITHUB_ENV, "VITE_WIDGET_BOOTSTRAP_URL=" + bootstrapUrl.toString() + "\n");
           NODE
