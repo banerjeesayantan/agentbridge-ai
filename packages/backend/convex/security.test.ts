@@ -318,7 +318,6 @@ describe("organization and visitor-session isolation", () => {
     expect(staffView.organizationId).toBe("org_A");
     expect(staffView.contactSession.organizationId).toBe("org_A");
   });
-});
 
   it("revokes existing visitor sessions when their widget origin is removed", async () => {
     const t = newT();
@@ -375,7 +374,7 @@ describe("organization and visitor-session isolation", () => {
 
   it("keeps authenticated Playground preview sessions scoped to active organizations", async () => {
     const t = newT();
-    const data = await seedTenancy(t);
+    await seedTenancy(t);
     const previewSession = await t.run((ctx) =>
       ctx.db.insert("contactSessions", {
         name: "Preview",
@@ -400,7 +399,5 @@ describe("organization and visitor-session isolation", () => {
       contactSessionId: previewSession,
     });
     expect(view.threadId).toBe("thread_preview");
-
-    void data;
   });
-
+});
