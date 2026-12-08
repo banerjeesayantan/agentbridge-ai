@@ -6,10 +6,10 @@ function validateProductionUrl(value: string, name: string): URL {
   try {
     url = new URL(value);
   } catch {
-    throw new Error(\`\${name} must be a valid absolute URL in production builds.\`);
+    throw new Error(name + " must be a valid absolute URL in production builds.");
   }
   if (url.protocol !== "https:") {
-    throw new Error(\`\${name} must use HTTPS in production builds.\`);
+    throw new Error(name + " must use HTTPS in production builds.");
   }
   return url;
 }
