@@ -27,6 +27,7 @@ const cents = (v: unknown): number | undefined =>
 
 export interface ParsedPolarOrder {
   polarOrderId: string;
+  productId?: string;
   organizationId: string;
   type: "order.paid" | "order.refunded";
   /** Net collected (after discounts, before tax), micro-dollars. */
@@ -79,6 +80,7 @@ export function parsePolarOrderEvent(type: string, data: unknown, now: number): 
     kind: "ok",
     order: {
       polarOrderId: id,
+      productId: typeof (data.productId ?? data.product_id ?? (isRecord(data.product) ? data.product.id : undefined)) === "string" ? String(data.productId ?? data.product_id ?? (isRecord(data.product) ? data.product.id : undefined)) : undefined,
       organizationId: external,
       type,
       netMicro: net * CENTS_TO_MICRO,
