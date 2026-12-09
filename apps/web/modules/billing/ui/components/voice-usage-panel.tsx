@@ -24,7 +24,6 @@ const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "d
   budget_used: { label: "Balance empty", tone: "destructive", message: "Add prepaid voice credits to continue making calls." },
 };
 
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 const fmtDuration = (seconds: number | null) =>
   seconds === null ? "n/a" : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 
@@ -131,7 +130,7 @@ export const VoiceUsagePanel = () => {
           <p className="text-xs text-muted-foreground">One-time payment. Credits stay in your organization wallet and cover verified Vapi call costs.</p>
           <div className="flex flex-wrap gap-2">
             {[1000, 2500, 5000].map((amount) => (
-              <Button key={amount} size="sm" variant="outline" disabled={pendingAmount !== null || summary.status === "plan_required"} onClick={() => void addCredits(amount)}>
+              <Button key={amount} size="sm" variant="outline" disabled={pendingAmount !== null || (summary.status !== "available" && summary.status !== "budget_used")} onClick={() => void addCredits(amount)}>
                 {pendingAmount === amount ? <Loader2Icon className="mr-2 size-4 animate-spin" /> : null}
                 Add ${amount / 100}
               </Button>
