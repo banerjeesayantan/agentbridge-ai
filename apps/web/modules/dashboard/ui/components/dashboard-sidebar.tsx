@@ -25,6 +25,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@workspace/ui/components/sidebar";
 import { cn } from "@workspace/ui/lib/utils";
 
@@ -92,22 +93,40 @@ const navigationGroups = [
   },
 ];
 
-const OrganizationFooter = ({ pathname }: { pathname: string }) => (
-  <div className="w-full min-w-0 px-1">
-    <OrganizationSwitcher
-      afterCreateOrganizationUrl="/"
-      afterLeaveOrganizationUrl="/"
-      afterSelectOrganizationUrl={pathname}
-      appearance={{
-        elements: {
-          rootBox: "w-full min-w-0",
-          organizationSwitcherTrigger:
-            "w-full min-w-0 justify-start rounded-lg px-2 py-3 text-left hover:bg-sidebar-accent",
-        },
-      }}
-    />
-  </div>
-);
+const OrganizationFooter = ({ pathname }: { pathname: string }) => {
+  const { state } = useSidebar();
+  const isCollapsed = state === "collapsed";
+
+  return (
+    <div
+      className={cn(
+        "relative z-50 w-full min-w-0 px-1",
+        isCollapsed && "flex justify-center px-0"
+      )}
+    >
+      <OrganizationSwitcher
+        afterCreateOrganizationUrl="/"
+        afterLeaveOrganizationUrl="/"
+        afterSelectOrganizationUrl={pathname}
+        appearance={{
+          elements: {
+            rootBox: cn(
+              "relative z-50 min-w-0 pointer-events-auto",
+              isCollapsed ? "w-10" : "w-full"
+            ),
+            organizationSwitcherTrigger: cn(
+              "relative z-50 inline-flex min-w-0 cursor-pointer items-center rounded-lg text-left hover:bg-sidebar-accent",
+              isCollapsed
+                ? "size-10 justify-center p-0"
+                : "w-full justify-start px-2 py-3"
+            ),
+            organizationSwitcherTriggerText: isCollapsed ? "sr-only" : "min-w-0",
+          },
+        }}
+      />
+    </div>
+  );
+};
 
 export const DashboardSidebar = () => {
   const pathname = usePathname();
