@@ -99,8 +99,8 @@ export async function assertLedgerInvariants(t: T) {
         txs
           .filter((x) => x.type === type)
           .reduce((s, x) => s + x.amountMicro, 0);
-      if (w.budgetMicro !== sum("grant"))
-        problems.push(`budget ${w.budgetMicro} != grants ${sum("grant")}`);
+      if (w.budgetMicro !== sum("grant") + sum("topup") - sum("refund"))
+        problems.push(`budget ${w.budgetMicro} != grants + topups - refunds`);
       if (w.reservedMicro !== sum("reserve") - sum("release"))
         problems.push(
           `reserved ${w.reservedMicro} != ${sum("reserve")} - ${sum("release")}`,
