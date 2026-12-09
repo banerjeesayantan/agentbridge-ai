@@ -3,10 +3,9 @@
  * reservations, actual usage, provider expenses, and operator controls.
  * Spread into the existing schema:  defineSchema({ ...existing, ...financeTables })
  *
- * All money is an INTEGER number of micro-dollars. Tenant wallets, the central
- * provider balance and expenses are separate tables on purpose: a tenant's
- * wallet is a budget allowance, not cash, and the provider balance is the
- * platform's own money.
+ * All money is an INTEGER number of micro-dollars. Organization wallets, the
+ * central provider balance and expenses are separate tables: customer credits
+ * and included subscription allowance are tracked separately from platform cash.
  */
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
