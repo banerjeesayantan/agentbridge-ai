@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { action, query } from "../_generated/server";
 import { polarRequest } from "../lib/polarApi";
 import { getEntitlements, resolveEntitlements } from "../lib/entitlements";
+import { readVoiceBudgetConfig } from "../lib/voiceBudget";
 
 /**
  * Customer-facing voice budget. Scoped to the caller's own organization (from
@@ -44,7 +45,14 @@ export const summary = query({
       )
       .unique();
 
-    const budgetMicro = wallet?.budgetMicro ?? 0;
+    // Before the first call creates a wallet row, report the configured
+    // subscription allowance that reserveCall will grant. This is read-only;
+    // the actual ledger grant remains inside ensureWallet.
+    const voiceConfig = readVoiceBudgetConfig(process.env);
+    const configuredPlanBudget =
+      ent.plan === "enterprise" ? voiceConfig.planBudgetMicro.enterprise :
+      ent.plan === "pro" ? voiceConfig.planBudgetMicro.pro : 0;
+    const budgetMicro = wallet?.budgetMicro ?? configuredPlanBudget;
     const spentMicro = wallet?.spentMicro ?? 0;
     const reservedMicro = wallet?.reservedMicro ?? 0;
 
