@@ -229,9 +229,22 @@ async function ensureWallet(ctx: MutationCtx, organizationId: string, periodStar
     wallet = await ctx.db.get(walletId);
     if (!wallet) throw new Error("Wallet creation failed");
   }
-  const grantKey = "grant:" + organizationId + ":" + periodStart + ":" + planBudgetMicro;
-  const priorGrant = await ctx.db.query("voiceWalletTransactions").withIndex("by_idempotency_key", (q) => q.eq("idempotencyKey", grantKey)).first();
-  if (!priorGrant && planBudgetMicro > 0) await applyTx(ctx, { walletId: wallet._id, organizationId, type: "grant", amountMicro: planBudgetMicro, key: grantKey, note: "subscription-period voice allowance" });
+  const periodPrefix = "grant:" + organizationId + ":" + periodStart + ":";
+  const walletTransactions = await ctx.db.query("voiceWalletTransactions")
+    .withIndex("by_wallet_id", (q) => q.eq("walletId", wallet._id))
+    .collect();
+  const grantedThisPeriod = walletTransactions
+    .filter((tx) => tx.type === "grant" && tx.idempotencyKey.startsWith(periodPrefix))
+    .reduce((sum, tx) => sum + tx.amountMicro, 0);
+  const grantDelta = Math.max(0, planBudgetMicro - grantedThisPeriod);
+  if (grantDelta > 0) await applyTx(ctx, {
+    walletId: wallet._id,
+    organizationId,
+    type: "grant",
+    amountMicro: grantDelta,
+    key: periodPrefix + planBudgetMicro,
+    note: "subscription-period voice allowance",
+  });
   const refreshed = await ctx.db.get(wallet._id);
   if (!refreshed) throw new Error("Wallet not found after allowance grant");
   return refreshed;
