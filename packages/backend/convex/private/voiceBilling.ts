@@ -28,10 +28,19 @@ export const summary = query({
       .withIndex("by_organization_id", (q) => q.eq("organizationId", organizationId))
       .first();
 
-    const wallet = await ctx.db
+    // New prepaid wallets are durable (periodStart = 0). Fall back to the
+    // caller's current subscription-period wallet for legacy rows that have
+    // not yet been migrated by the next paid-call authorization.
+    const durableWallet = await ctx.db
       .query("voiceWallets")
       .withIndex("by_organization_id_and_period_start", (q) =>
         q.eq("organizationId", organizationId).eq("periodStart", 0),
+      )
+      .unique();
+    const wallet = durableWallet ?? await ctx.db
+      .query("voiceWallets")
+      .withIndex("by_organization_id_and_period_start", (q) =>
+        q.eq("organizationId", organizationId).eq("periodStart", ent.periodStart),
       )
       .unique();
 
