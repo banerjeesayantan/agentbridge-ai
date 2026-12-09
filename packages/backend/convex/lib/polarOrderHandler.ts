@@ -43,7 +43,7 @@ export async function handlePolarOrderEvent(
     if (!result.ok) {
       console.error("ALERT: Polar order event rejected by revenue accounting", { type, webhookId, code: result.code });
     }
-    if (voiceCreditsProductId && applyVoiceCreditOrder && parsed.order.productId === voiceCreditsProductId) {
+    if (result.ok && voiceCreditsProductId && applyVoiceCreditOrder && parsed.order.productId === voiceCreditsProductId) {
       const creditResult = await ctx.runMutation(applyVoiceCreditOrder, {
         polarOrderId, organizationId, type: orderType, netMicro, refundedTotalMicro,
       });
