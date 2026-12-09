@@ -144,7 +144,7 @@ export const ConversationIdView = ({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-muted">
       <header className="flex shrink-0 items-center justify-between border-b bg-background p-2.5">
         <Button
           size="sm"
@@ -255,7 +255,7 @@ export const ConversationIdView = ({
 
 export const ConversationIdViewLoading = () => {
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-muted">
       <header className="flex shrink-0 items-center justify-between border-b bg-background p-2.5">
         <Button disabled size="sm" variant="ghost">
           <MoreHorizontalIcon />
