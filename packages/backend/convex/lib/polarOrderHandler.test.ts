@@ -105,6 +105,22 @@ describe("handlePolarOrderEvent", () => {
     expect(ledger.filter((x) => x.type === "refund")).toHaveLength(1);
   });
 
+  it("handles a refund webhook arriving before the paid webhook", async () => {
+    const t = newT();
+    await run(t, "order.refunded", order({
+      status: "partially_refunded",
+      refunded_amount: 1_000,
+    }));
+    await run(t, "order.paid", order({
+      refunded_amount: 1_000,
+    }));
+    const wallet = await t.run((ctx) => ctx.db.query("voiceWallets").first());
+    expect(wallet?.budgetMicro).toBe(49_000_000);
+    const ledger = await t.run((ctx) => ctx.db.query("voiceWalletTransactions").collect());
+    expect(ledger.filter((x) => x.type === "topup").map((x) => x.amountMicro)).toEqual([49_000_000]);
+    expect(ledger.filter((x) => x.type === "refund")).toHaveLength(0);
+  });
+
   it("keeps paid credit orders isolated by organization", async () => {
     const t = newT();
     await run(t, "order.paid", order());
