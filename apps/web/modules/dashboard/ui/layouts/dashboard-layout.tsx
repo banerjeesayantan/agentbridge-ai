@@ -32,9 +32,9 @@ export const DashboardLayout = async ({
               <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                 <DashboardSidebar />
 
-                <main className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-x-hidden overflow-y-auto">
+                <main className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto">
                   <DashboardBillingBanner />
-                  <div className="min-h-0 min-w-0 flex-1">{children}</div>
+                  <div className="min-h-0 flex-1">{children}</div>
                 </main>
               </div>
             </div>
