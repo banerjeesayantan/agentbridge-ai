@@ -78,6 +78,35 @@ describe("authorization and isolation", () => {
     await assertLedgerInvariants(t);
   });
 
+  it("keeps the same wallet across renewals and grants each new period once", async () => {
+    const t = newT();
+    const s = await seed(t);
+    const first = await openOk(t, s.A1);
+    await bind(t, first.reservationId);
+    await settle(t, { costMicro: 1_000_000 });
+
+    const newStart = Date.now() + DAY;
+    await t.run(async (ctx) => {
+      const subscription = await ctx.db.query("subscriptions")
+        .withIndex("by_organization_id", (q) => q.eq("organizationId", "org_A"))
+        .unique();
+      await ctx.db.patch(subscription!._id, {
+        currentPeriodStart: newStart,
+        currentPeriodEnd: newStart + 30 * DAY,
+      });
+    });
+
+    const second = await openOk(t, s.A2);
+    expect(second.reused).toBe(false);
+    expect(await walletFor(t, "org_A")).toMatchObject({
+      periodStart: 0,
+      budgetMicro: 29_500_000,
+      spentMicro: 1_000_000,
+      reservedMicro: RESERVE,
+    });
+    await assertLedgerInvariants(t);
+  });
+
   it("never lets one organization touch another's wallet or assistant", async () => {
     const t = newT();
     const s = await seed(t);

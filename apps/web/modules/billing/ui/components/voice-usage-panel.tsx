@@ -6,8 +6,12 @@ import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/al
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Progress } from "@workspace/ui/components/progress";
-import { useQuery } from "convex/react";
+import { Button } from "@workspace/ui/components/button";
+import { useAction, useQuery } from "convex/react";
 import { AlertTriangleIcon, Loader2Icon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { getErrorMessage } from "../../errors";
 
 // "business" is the internal identifier; customers see "Enterprise".
 const PLAN_LABEL: Record<string, string> = { free: "Free", pro: "Pro", business: "Enterprise" };
@@ -17,15 +21,29 @@ const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "d
   plan_required: { label: "Not included", tone: "secondary", message: "Voice calls are included with Pro and Enterprise. Upgrade to turn them on." },
   suspended: { label: "Suspended", tone: "destructive", message: "Voice is currently suspended for your organization. Contact support to restore it." },
   not_set_up: { label: "Setting up", tone: "secondary", message: "Your voice assistant is still being set up. It will be ready shortly." },
-  budget_used: { label: "Budget used", tone: "destructive", message: "Your voice budget for this period has been used. It renews with your next billing period." },
+  budget_used: { label: "Balance empty", tone: "destructive", message: "Add prepaid voice credits to continue making calls." },
 };
 
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 const fmtDuration = (seconds: number | null) =>
   seconds === null ? "n/a" : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 
 export const VoiceUsagePanel = () => {
   const summary = useQuery(api.private.voiceBilling.summary);
+  const createCreditCheckout = useAction(api.private.voiceBilling.createCreditCheckout);
+  const [pendingAmount, setPendingAmount] = useState<number | null>(null);
+
+  const addCredits = async (amountCents: number) => {
+    if (pendingAmount !== null) return;
+    setPendingAmount(amountCents);
+    try {
+      const result = await createCreditCheckout({ amountCents });
+      if (!result.url || !/^https:\/\//i.test(result.url)) throw new Error("Invalid checkout URL.");
+      window.location.assign(result.url);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Unable to start voice credit checkout."));
+      setPendingAmount(null);
+    }
+  };
 
   if (summary === undefined) {
     return (
@@ -45,7 +63,7 @@ export const VoiceUsagePanel = () => {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle>Voice budget</CardTitle>
+          <CardTitle>Voice wallet</CardTitle>
           <div className="flex items-center gap-2">
             <Badge variant="outline">{PLAN_LABEL[summary.plan] ?? summary.plan}</Badge>
             <Badge variant={status.tone}>{status.label}</Badge>
@@ -53,8 +71,8 @@ export const VoiceUsagePanel = () => {
         </div>
         <CardDescription>
           {summary.budgetMicro > 0
-            ? `Period ${fmtDate(summary.periodStart)} to ${fmtDate(summary.periodEnd)}`
-            : "Voice is not part of your current plan."}
+            ? "Prepaid credits and included subscription allowance. Purchased credits carry forward."
+            : summary.status === "plan_required" ? "Upgrade to Pro or Enterprise to enable paid voice." : "Add prepaid credits to make voice calls."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -70,9 +88,9 @@ export const VoiceUsagePanel = () => {
           <>
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between text-sm">
-                <span>Used this period</span>
+                <span>Used</span>
                 <span className="text-muted-foreground tabular-nums">
-                  {formatUsd(summary.spentMicro)} of {formatUsd(summary.budgetMicro)} · {formatUsd(summary.remainingMicro)} left
+                  {formatUsd(summary.spentMicro)} used · {formatUsd(summary.remainingMicro)} available
                 </span>
               </div>
               <Progress aria-label="Voice budget used" value={pct} />
@@ -106,6 +124,19 @@ export const VoiceUsagePanel = () => {
             )}
           </>
         )}
+
+        <div className="space-y-2 border-t pt-4">
+          <div className="text-sm font-medium">Add prepaid voice credits</div>
+          <p className="text-xs text-muted-foreground">One-time payment. Credits stay in your organization wallet and cover verified Vapi call costs.</p>
+          <div className="flex flex-wrap gap-2">
+            {[1000, 2500, 5000].map((amount) => (
+              <Button key={amount} size="sm" variant="outline" disabled={pendingAmount !== null || (summary.status !== "available" && summary.status !== "budget_used")} onClick={() => void addCredits(amount)}>
+                {pendingAmount === amount ? <Loader2Icon className="mr-2 size-4 animate-spin" /> : null}
+                Add ${amount / 100}
+              </Button>
+            ))}
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

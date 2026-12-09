@@ -21,7 +21,7 @@ export type DenyCode =
   | "SESSION_LIMIT"
   | "NO_BUDGET";
 
-type TxType = "grant" | "reserve" | "release" | "settle";
+type TxType = "grant" | "topup" | "refund" | "reserve" | "release" | "settle";
 
 type ReservationStatus = "settled" | "expired_no_report" | "released_unissued";
 
@@ -64,7 +64,12 @@ async function applyTx(
 
   switch (tx.type) {
     case "grant":
+    case "topup":
       budgetMicro += tx.amountMicro;
+      break;
+
+    case "refund":
+      budgetMicro -= tx.amountMicro;
       break;
 
     case "reserve":
@@ -210,69 +215,39 @@ async function closeHold(
 }
 
 /**
- * Get or create the organization's wallet for the current billing period.
- *
- * Upgrades top up the budget by the difference.
- * Downgrades do not claw back already granted budget.
+ * One durable wallet per organization. Subscription allowances are granted
+ * once per billing period; prepaid Polar credits remain available across periods.
  */
-async function ensureWallet(
-  ctx: MutationCtx,
-  organizationId: string,
-  periodStart: number,
-  periodEnd: number,
-  planBudgetMicro: number,
-  now: number,
-): Promise<Doc<"voiceWallets">> {
-  let wallet = await ctx.db
-    .query("voiceWallets")
-    .withIndex("by_organization_id_and_period_start", (q) =>
-      q.eq("organizationId", organizationId).eq("periodStart", periodStart),
-    )
-    .unique();
-
+async function ensureWallet(ctx: MutationCtx, organizationId: string, periodStart: number, _periodEnd: number, planBudgetMicro: number, now: number): Promise<Doc<"voiceWallets">> {
+  let wallet = await ctx.db.query("voiceWallets").withIndex("by_organization_id_and_period_start", (q) =>
+    q.eq("organizationId", organizationId).eq("periodStart", 0)).unique();
   if (!wallet) {
-    const walletId = await ctx.db.insert("voiceWallets", {
-      organizationId,
-      periodStart,
-      periodEnd,
-      budgetMicro: 0,
-      reservedMicro: 0,
-      spentMicro: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    await applyTx(ctx, {
-      walletId,
-      organizationId,
-      type: "grant",
-      amountMicro: planBudgetMicro,
-      key: `grant:${organizationId}:${periodStart}:${planBudgetMicro}`,
-    });
-
-    const createdWallet = await ctx.db.get(walletId);
-    if (!createdWallet) throw new Error("Wallet creation failed");
-
-    return createdWallet;
+    const legacy = await ctx.db.query("voiceWallets").withIndex("by_organization_id_and_period_start", (q) => q.eq("organizationId", organizationId).eq("periodStart", periodStart)).unique();
+    const legacyAvailable = legacy ? Math.max(0, legacy.budgetMicro - legacy.spentMicro - legacy.reservedMicro) : 0;
+    const walletId = await ctx.db.insert("voiceWallets", { organizationId, periodStart: 0, periodEnd: Number.MAX_SAFE_INTEGER, budgetMicro: 0, reservedMicro: 0, spentMicro: 0, createdAt: now, updatedAt: now });
+    if (legacyAvailable > 0) await applyTx(ctx, { walletId, organizationId, type: "grant", amountMicro: legacyAvailable, key: "migration:voice-wallet:" + organizationId, note: "migrated unused balance from legacy period wallets" });
+    wallet = await ctx.db.get(walletId);
+    if (!wallet) throw new Error("Wallet creation failed");
   }
-
-  if (planBudgetMicro > wallet.budgetMicro) {
-    await applyTx(ctx, {
-      walletId: wallet._id,
-      organizationId,
-      type: "grant",
-      amountMicro: planBudgetMicro - wallet.budgetMicro,
-      key: `grant:${organizationId}:${periodStart}:${planBudgetMicro}`,
-      note: "plan budget increase",
-    });
-
-    const updatedWallet = await ctx.db.get(wallet._id);
-    if (!updatedWallet) throw new Error("Wallet not found after grant");
-
-    wallet = updatedWallet;
-  }
-
-  return wallet;
+  const periodPrefix = "grant:" + organizationId + ":" + periodStart + ":";
+  const walletTransactions = await ctx.db.query("voiceWalletTransactions")
+    .withIndex("by_wallet_id", (q) => q.eq("walletId", wallet._id))
+    .collect();
+  const grantedThisPeriod = walletTransactions
+    .filter((tx) => tx.type === "grant" && tx.idempotencyKey.startsWith(periodPrefix))
+    .reduce((sum, tx) => sum + tx.amountMicro, 0);
+  const grantDelta = Math.max(0, planBudgetMicro - grantedThisPeriod);
+  if (grantDelta > 0) await applyTx(ctx, {
+    walletId: wallet._id,
+    organizationId,
+    type: "grant",
+    amountMicro: grantDelta,
+    key: periodPrefix + planBudgetMicro,
+    note: "subscription-period voice allowance",
+  });
+  const refreshed = await ctx.db.get(wallet._id);
+  if (!refreshed) throw new Error("Wallet not found after allowance grant");
+  return refreshed;
 }
 
 /**
@@ -1258,6 +1233,50 @@ export const expireHolds = internalMutation({
   },
 });
 
+/** Apply a verified Polar voice-credit order with order-level idempotency and cumulative refunds. */
+export const applyPolarCreditOrder = internalMutation({
+  args: { polarOrderId: v.string(), organizationId: v.string(), type: v.union(v.literal("order.paid"), v.literal("order.refunded")), netMicro: v.number(), refundedTotalMicro: v.number() },
+  handler: async (ctx, args) => {
+    if (!args.polarOrderId || !/^org_[A-Za-z0-9]{1,128}$/.test(args.organizationId) || !isMicro(args.netMicro) || !isMicro(args.refundedTotalMicro) || args.refundedTotalMicro > args.netMicro) return { ok: false as const, code: "INVALID" as const };
+    const now = Date.now();
+    let order = await ctx.db.query("voiceCreditOrders").withIndex("by_polar_order_id", (q) => q.eq("polarOrderId", args.polarOrderId)).unique();
+    if (order && order.organizationId !== args.organizationId) return { ok: false as const, code: "WRONG_ORGANIZATION" as const };
+    if (order && order.paidMicro > 0 && order.paidMicro !== args.netMicro) return { ok: false as const, code: "ORDER_AMOUNT_MISMATCH" as const };
+    const entitlements = await getEntitlements(ctx, args.organizationId, now);
+    const config = readVoiceBudgetConfig(process.env);
+    const planBudgetMicro = entitlements.plan === "enterprise"
+      ? config.planBudgetMicro.enterprise
+      : entitlements.plan === "pro"
+        ? config.planBudgetMicro.pro
+        : 0;
+    const wallet = await ensureWallet(
+      ctx,
+      args.organizationId,
+      entitlements.periodStart,
+      entitlements.periodEnd,
+      planBudgetMicro,
+      now,
+    );
+    if (!order) {
+      const id = await ctx.db.insert("voiceCreditOrders", { polarOrderId: args.polarOrderId, organizationId: args.organizationId, walletId: wallet._id, paidMicro: 0, refundedMicro: 0, createdAt: now, updatedAt: now });
+      order = await ctx.db.get(id);
+      if (!order) throw new Error("Voice credit order creation failed");
+    }
+    if (order.walletId !== wallet._id) return { ok: false as const, code: "WALLET_MISMATCH" as const };
+    if (args.type === "order.paid") {
+      if (order.paidMicro === 0) {
+        const netCredit = args.netMicro - order.refundedMicro;
+        if (netCredit > 0) await applyTx(ctx, { walletId: wallet._id, organizationId: args.organizationId, type: "topup", amountMicro: netCredit, key: "polar:voice-credit:paid:" + args.polarOrderId, note: "Polar prepaid voice credits; order " + args.polarOrderId });
+        await ctx.db.patch(order._id, { paidMicro: args.netMicro, updatedAt: now });
+      }
+    } else if (args.refundedTotalMicro > order.refundedMicro) {
+      const delta = args.refundedTotalMicro - order.refundedMicro;
+      if (order.paidMicro > 0 && delta > 0) await applyTx(ctx, { walletId: wallet._id, organizationId: args.organizationId, type: "refund", amountMicro: delta, key: "polar:voice-credit:refund:" + args.polarOrderId + ":" + args.refundedTotalMicro, note: "Polar voice-credit refund; order " + args.polarOrderId });
+      await ctx.db.patch(order._id, { refundedMicro: args.refundedTotalMicro, updatedAt: now });
+    }
+    return { ok: true as const };
+  },
+});
 /**
  * Record the platform's actual expense for a free promotional demo.
  *
