@@ -1,7 +1,6 @@
 "use client";
 
-import { useOrganization } from "@clerk/nextjs";
-import { useState } from "react";
+import { OrganizationSwitcher } from "@clerk/nextjs";
 import {
   CreditCardIcon,
   FlaskConicalIcon,
@@ -12,7 +11,6 @@ import {
   Mic,
   PaletteIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -94,52 +92,22 @@ const navigationGroups = [
   },
 ];
 
-const OrganizationFooter = () => {
-  const { organization, membership, isLoaded } = useOrganization();
-  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
-
-  if (!isLoaded || !organization) {
-    return null;
-  }
-
-  const role = membership?.role
-    ?.replace(/^org:/, "")
-    .replace(/_/g, " ");
-
-  const formattedRole = role
-    ? role.charAt(0).toUpperCase() + role.slice(1)
-    : "Member";
-
-  return (
-  <div className="flex min-w-0 items-center gap-3 rounded-lg px-2 py-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-  {organization.imageUrl && failedImageUrl !== organization.imageUrl ? (
-    <Image
-      src={organization.imageUrl}
-      alt=""
-      aria-hidden="true"
-      onError={() => setFailedImageUrl(organization.imageUrl)}
-      width={36}
-      height={36}
-      unoptimized
-      className="size-9 shrink-0 rounded-lg object-cover"
+const OrganizationFooter = ({ pathname }: { pathname: string }) => (
+  <div className="w-full min-w-0 px-1">
+    <OrganizationSwitcher
+      afterCreateOrganizationUrl="/"
+      afterLeaveOrganizationUrl="/"
+      afterSelectOrganizationUrl={pathname}
+      appearance={{
+        elements: {
+          rootBox: "w-full min-w-0",
+          organizationSwitcherTrigger:
+            "w-full min-w-0 justify-start rounded-lg px-2 py-3 text-left hover:bg-sidebar-accent",
+        },
+      }}
     />
-  ) : (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sm font-semibold">
-      {organization.name.charAt(0).toUpperCase()}
-    </div>
-  )}
-
-      <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-        <p className="truncate text-sm font-semibold" title={organization.name}>
-          {organization.name}
-        </p>
-        <p className="truncate text-xs capitalize text-muted-foreground">
-          {formattedRole}
-        </p>
-      </div>
-    </div>
-  );
-};
+  </div>
+);
 
 export const DashboardSidebar = () => {
   const pathname = usePathname();
@@ -193,7 +161,7 @@ export const DashboardSidebar = () => {
       </SidebarContent>
 
       <SidebarFooter>
-        <OrganizationFooter />
+        <OrganizationFooter pathname={pathname} />
       </SidebarFooter>
 
       <SidebarRail />
