@@ -105,6 +105,20 @@ describe("handlePolarOrderEvent", () => {
     expect(ledger.filter((x) => x.type === "refund")).toHaveLength(1);
   });
 
+  it("keeps paid credit orders isolated by organization", async () => {
+    const t = newT();
+    await run(t, "order.paid", order());
+    await run(t, "order.paid", order({
+      id: "ord_B",
+      customer: { id: "customer_B", external_id: "org_B" },
+      net_amount: 2_500,
+    }));
+    const wallets = await t.run((ctx) => ctx.db.query("voiceWallets").collect());
+    expect(wallets).toHaveLength(2);
+    expect(wallets.find((w) => w.organizationId === "org_A")?.budgetMicro).toBe(59_000_000);
+    expect(wallets.find((w) => w.organizationId === "org_B")?.budgetMicro).toBe(25_000_000);
+  });
+
   it("does not credit a different Polar product", async () => {
     const t = newT();
     await run(t, "order.paid", order({ product_id: "subscription_product" }));
