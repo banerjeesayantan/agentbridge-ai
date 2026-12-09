@@ -222,8 +222,8 @@ async function ensureWallet(ctx: MutationCtx, organizationId: string, periodStar
   let wallet = await ctx.db.query("voiceWallets").withIndex("by_organization_id_and_period_start", (q) =>
     q.eq("organizationId", organizationId).eq("periodStart", 0)).unique();
   if (!wallet) {
-    const legacy = await ctx.db.query("voiceWallets").withIndex("by_organization_id", (q) => q.eq("organizationId", organizationId)).collect();
-    const legacyAvailable = legacy.reduce((sum, item) => sum + Math.max(0, item.budgetMicro - item.spentMicro - item.reservedMicro), 0);
+    const legacy = await ctx.db.query("voiceWallets").withIndex("by_organization_id_and_period_start", (q) => q.eq("organizationId", organizationId).eq("periodStart", periodStart)).unique();
+    const legacyAvailable = legacy ? Math.max(0, legacy.budgetMicro - legacy.spentMicro - legacy.reservedMicro) : 0;
     const walletId = await ctx.db.insert("voiceWallets", { organizationId, periodStart: 0, periodEnd: Number.MAX_SAFE_INTEGER, budgetMicro: 0, reservedMicro: 0, spentMicro: 0, createdAt: now, updatedAt: now });
     if (legacyAvailable > 0) await applyTx(ctx, { walletId, organizationId, type: "grant", amountMicro: legacyAvailable, key: "migration:voice-wallet:" + organizationId, note: "migrated unused balance from legacy period wallets" });
     wallet = await ctx.db.get(walletId);
@@ -1229,7 +1229,21 @@ export const applyPolarCreditOrder = internalMutation({
     let order = await ctx.db.query("voiceCreditOrders").withIndex("by_polar_order_id", (q) => q.eq("polarOrderId", args.polarOrderId)).unique();
     if (order && order.organizationId !== args.organizationId) return { ok: false as const, code: "WRONG_ORGANIZATION" as const };
     if (order && order.paidMicro > 0 && order.paidMicro !== args.netMicro) return { ok: false as const, code: "ORDER_AMOUNT_MISMATCH" as const };
-    const wallet = await ensureWallet(ctx, args.organizationId, 0, Number.MAX_SAFE_INTEGER, 0, now);
+    const entitlements = await getEntitlements(ctx, args.organizationId, now);
+    const config = readVoiceBudgetConfig(process.env);
+    const planBudgetMicro = entitlements.plan === "enterprise"
+      ? config.planBudgetMicro.enterprise
+      : entitlements.plan === "pro"
+        ? config.planBudgetMicro.pro
+        : 0;
+    const wallet = await ensureWallet(
+      ctx,
+      args.organizationId,
+      entitlements.periodStart,
+      entitlements.periodEnd,
+      planBudgetMicro,
+      now,
+    );
     if (!order) {
       const id = await ctx.db.insert("voiceCreditOrders", { polarOrderId: args.polarOrderId, organizationId: args.organizationId, walletId: wallet._id, paidMicro: 0, refundedMicro: 0, createdAt: now, updatedAt: now });
       order = await ctx.db.get(id);
