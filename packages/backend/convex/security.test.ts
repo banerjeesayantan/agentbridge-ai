@@ -137,6 +137,7 @@ const EXPECTED_PUBLIC_FUNCTIONS = [
   "private/vapi:getAssistants",
   "private/vapi:getPhoneNumbers",
   "private/voiceBilling:summary",
+  "private/voiceBilling:createCreditCheckout",
   "private/voiceTrials:status",
   "private/widgetSettings:getOne",
   "private/widgetSettings:upsert",
