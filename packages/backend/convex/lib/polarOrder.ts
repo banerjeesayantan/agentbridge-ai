@@ -72,7 +72,10 @@ export function parsePolarOrderEvent(type: string, data: unknown, now: number): 
 
   const net = cents(data.net_amount ?? data.netAmount);
   if (net === undefined) return { kind: "invalid", reason: "invalid net amount" };
-  const refunded = cents(data.refunded_amount ?? data.refundedAmount) ?? 0;
+  const refundedRaw = data.refunded_amount ?? data.refundedAmount;
+  const refunded = refundedRaw === undefined ? 0 : cents(refundedRaw);
+  if (refunded === undefined) return { kind: "invalid", reason: "invalid refunded amount" };
+  if (refunded > net) return { kind: "invalid", reason: "refunded amount exceeds order net amount" };
   const fee = cents(data.platform_fee_amount ?? data.platformFeeAmount);
 
   const stamp = Date.parse(String(data.modified_at ?? data.modifiedAt ?? data.created_at ?? data.createdAt ?? ""));
