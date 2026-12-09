@@ -188,9 +188,17 @@ export const overview = query({
     const allocationRow = await ctx.db.query("revenueAllocationSettings").withIndex("by_key", (q) => q.eq("key", "default")).first();
     const allocation = allocationRow?.parts ?? [...DEFAULT_ALLOCATION];
 
-    const wallets = await ctx.db.query("voiceWallets").order("desc").take(ORG_LIMIT + 1);
-    const truncated = wallets.length > ORG_LIMIT;
-    const shown = wallets.slice(0, ORG_LIMIT);
+    const allWallets = await ctx.db.query("voiceWallets").order("desc").take(ORG_LIMIT * 10 + 1);
+    const persistentOrganizations = new Set(
+      allWallets.filter((wallet) => wallet.periodStart === 0).map((wallet) => wallet.organizationId),
+    );
+    // Once an organization has its durable wallet, its legacy period wallets are
+    // historical migration sources and must not be counted as separate liabilities.
+    const currentWallets = allWallets.filter(
+      (wallet) => wallet.periodStart === 0 || !persistentOrganizations.has(wallet.organizationId),
+    );
+    const truncated = allWallets.length > ORG_LIMIT * 10 || currentWallets.length > ORG_LIMIT;
+    const shown = currentWallets.slice(0, ORG_LIMIT);
 
     const organizations = [];
     let walletRemaining = 0;
