@@ -1,6 +1,6 @@
 "use client";
 
-import { OrganizationSwitcher } from "@clerk/nextjs";
+import { OrganizationSwitcher, useOrganization } from "@clerk/nextjs";
 import {
   CreditCardIcon,
   FlaskConicalIcon,
@@ -95,7 +95,11 @@ const navigationGroups = [
 
 const OrganizationFooter = ({ pathname }: { pathname: string }) => {
   const { state } = useSidebar();
+  const { membership } = useOrganization();
   const isCollapsed = state === "collapsed";
+  const roleLabel = membership?.role === "org:admin"
+    ? "Admin"
+    : membership?.role?.replace(/^org:/, "");
 
   return (
     <div
@@ -120,10 +124,18 @@ const OrganizationFooter = ({ pathname }: { pathname: string }) => {
                 ? "size-10 justify-center p-0"
                 : "w-full justify-start px-2 py-3"
             ),
-            organizationSwitcherTriggerText: isCollapsed ? "sr-only" : "min-w-0",
+            organizationSwitcherTriggerText: isCollapsed ? "hidden" : "min-w-0",
+            organizationPreviewTextContainer: isCollapsed ? "hidden" : "min-w-0",
+            organizationSwitcherTriggerIcon: isCollapsed ? "hidden" : "",
+            organizationPreviewAvatarBox: "shrink-0",
           },
         }}
       />
+      {!isCollapsed && roleLabel && (
+        <div className="px-2 pt-1 text-xs text-muted-foreground">
+          {roleLabel}
+        </div>
+      )}
     </div>
   );
 };
@@ -140,7 +152,7 @@ export const DashboardSidebar = () => {
   };
 
   return (
-    <Sidebar className="group" collapsible="icon">
+    <Sidebar className="top-16 h-[calc(100svh-4rem)]" collapsible="icon">
       <SidebarHeader className="min-h-3 p-0" />
 
       <SidebarContent className="flex-1 pt-3">
