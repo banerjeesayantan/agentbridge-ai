@@ -31,6 +31,30 @@ const validValue = { publicApiKey: "pub_key_123", privateApiKey: "priv_key_456" 
 const upsert = (t: T, id: ReturnType<typeof identity> | null, value: unknown = validValue) =>
   (id ? t.withIdentity(id) : t).mutation(api.private.secrets.upsert, { service: "vapi", value } as never);
 
+describe("private.voiceBilling.createCreditCheckout", () => {
+  it("requires a voice-enabled paid plan and rejects free organizations", async () => {
+    const t = newT();
+    await seed(t);
+    await expect(
+      t.withIdentity(identity("org_F", "org:member")).action(
+        api.private.voiceBilling.createCreditCheckout,
+        { amountCents: 1_000 },
+      ),
+    ).rejects.toThrow(/FORBIDDEN/);
+  });
+
+  it("rejects amounts outside the server-side USD limits before contacting Polar", async () => {
+    const t = newT();
+    await seed(t);
+    await expect(
+      t.withIdentity(identity("org_A", "org:member")).action(
+        api.private.voiceBilling.createCreditCheckout,
+        { amountCents: 100 },
+      ),
+    ).rejects.toThrow(/BAD_REQUEST/);
+  });
+});
+
 describe("private.secrets.upsert (Vapi credentials)", () => {
   it("lets an organization ADMIN with voice entitlement store credentials for ITS OWN org", async () => {
     const t = newT();
