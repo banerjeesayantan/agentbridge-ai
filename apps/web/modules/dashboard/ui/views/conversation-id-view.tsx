@@ -144,8 +144,8 @@ export const ConversationIdView = ({
   }
 
   return (
-    <div className="flex h-full flex-col bg-muted">
-      <header className="flex items-center justify-between border-b bg-background p-2.5">
+    <div className="flex h-full min-h-0 flex-col bg-muted">
+      <header className="flex shrink-0 items-center justify-between border-b bg-background p-2.5">
         <Button
           size="sm"
           variant="ghost"
@@ -160,7 +160,7 @@ export const ConversationIdView = ({
           />
         )}
       </header>
-      <AIConversation className="max-h-[calc(100vh-180px)]">
+      <AIConversation className="min-h-0">
         <AIConversationContent>
           <InfiniteScrollTrigger
             canLoadMore={canLoadMore}
@@ -191,7 +191,7 @@ export const ConversationIdView = ({
         <AIConversationScrollButton />
       </AIConversation>
       
-      <div className="p-2">
+      <div className="shrink-0 p-2">
         <Form {...form}>
           <AIInput onSubmit={form.handleSubmit(onSubmit)}>
             <FormField
@@ -255,13 +255,13 @@ export const ConversationIdView = ({
 
 export const ConversationIdViewLoading = () => {
   return (
-    <div className="flex h-full flex-col bg-muted">
-      <header className="flex items-center justify-between border-b bg-background p-2.5">
+    <div className="flex h-full min-h-0 flex-col bg-muted">
+      <header className="flex shrink-0 items-center justify-between border-b bg-background p-2.5">
         <Button disabled size="sm" variant="ghost">
           <MoreHorizontalIcon />
         </Button>
       </header>
-      <AIConversation className="max-h-[calc(100vh-180px)]">
+      <AIConversation className="min-h-0">
         <AIConversationContent>
           {Array.from({ length: 8 }, (_, index) => {
             const isUser = index % 2 === 0;
@@ -284,7 +284,7 @@ export const ConversationIdViewLoading = () => {
         </AIConversationContent>
       </AIConversation>
 
-      <div className="p-2">
+      <div className="shrink-0 p-2">
         <AIInput>
           <AIInputTextarea
             disabled
