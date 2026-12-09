@@ -1,8 +1,8 @@
 import { requireOrg } from "../lib/auth";
-import { ConvexError } from "convex/values";
-import { query } from "../_generated/server";
+import { ConvexError, v } from "convex/values";
+import { action, query } from "../_generated/server";
+import { polarRequest } from "../lib/polarApi";
 import { getEntitlements } from "../lib/entitlements";
-import { readVoiceBudgetConfig } from "../lib/voiceBudget";
 
 /**
  * Customer-facing voice budget. Scoped to the caller's own organization (from
@@ -16,7 +16,6 @@ export const summary = query({
     const { orgId: organizationId } = await requireOrg(ctx);
 
     const ent = await getEntitlements(ctx, organizationId);
-    const cfg = readVoiceBudgetConfig(process.env);
     const paidPlan = ent.plan === "pro" || ent.plan === "enterprise";
 
     const control = await ctx.db
@@ -31,13 +30,11 @@ export const summary = query({
     const wallet = await ctx.db
       .query("voiceWallets")
       .withIndex("by_organization_id_and_period_start", (q) =>
-        q.eq("organizationId", organizationId).eq("periodStart", ent.periodStart),
+        q.eq("organizationId", organizationId).eq("periodStart", 0),
       )
       .unique();
 
-const budgetPlan = ent.plan === "enterprise" ? "enterprise" : "pro";
-const planBudget = paidPlan ? cfg.planBudgetMicro[budgetPlan] : 0;    
-const budgetMicro = Math.max(wallet?.budgetMicro ?? 0, planBudget);
+    const budgetMicro = wallet?.budgetMicro ?? 0;
     const spentMicro = wallet?.spentMicro ?? 0;
     const reservedMicro = wallet?.reservedMicro ?? 0;
 
@@ -71,5 +68,49 @@ const budgetMicro = Math.max(wallet?.budgetMicro ?? 0, planBudget);
         costStatus: u.costStatus,
       })),
     };
+  },
+});
+
+
+/**
+ * Create a one-time Polar checkout for prepaid voice credits.
+ * Only a verified Polar order webhook credits the wallet; redirects never do.
+ */
+export const createCreditCheckout = action({
+  args: { amountCents: v.number() },
+  handler: async (ctx, args): Promise<{ url: string }> => {
+    const { orgId } = await requireOrg(ctx);
+    const identity = await ctx.auth.getUserIdentity();
+    if (!Number.isSafeInteger(args.amountCents) || args.amountCents < 500 || args.amountCents > 50_000) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "Choose a voice credit amount between $5 and $500 USD." });
+    }
+    const productId = process.env.POLAR_VOICE_CREDITS_PRODUCT_ID?.trim();
+    const appUrl = process.env.APP_URL?.trim();
+    if (!productId || !process.env.POLAR_ACCESS_TOKEN?.trim() || !appUrl) {
+      throw new ConvexError({ code: "CONFIG_MISSING", message: "Prepaid voice credits are not configured yet." });
+    }
+    const base = appUrl.replace(/\\/+$/, "");
+    try {
+      const checkout = await polarRequest<{ url: string }>("/v1/checkouts/", {
+        method: "POST",
+        body: {
+          products: [productId],
+          amount: args.amountCents,
+          currency: "usd",
+          external_customer_id: orgId,
+          ...(typeof identity?.email === "string" ? { customer_email: identity.email } : {}),
+          metadata: { purpose: "voice_credit_topup", organizationId: orgId },
+          success_url: base + "/billing?voice_credits=processing",
+          return_url: base + "/billing?voice_credits=cancelled",
+          allow_trial: false,
+          allow_discount_codes: false,
+        },
+      });
+      if (!checkout.url || !/^https:\/\//i.test(checkout.url)) throw new Error("Polar returned an invalid checkout URL.");
+      return { url: checkout.url };
+    } catch (error) {
+      console.error("Polar voice-credit checkout failed", error instanceof Error ? error.message : error);
+      throw new ConvexError({ code: "BAD_GATEWAY", message: "Couldn't start the voice credit checkout. Please try again." });
+    }
   },
 });
