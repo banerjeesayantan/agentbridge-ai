@@ -73,7 +73,7 @@ export const VoiceUsagePanel = () => {
         <CardDescription>
           {summary.budgetMicro > 0
             ? "Prepaid credits and included subscription allowance. Purchased credits carry forward."
-            : "Voice is not part of your current plan."}
+            : summary.status === "plan_required" ? "Upgrade to Pro or Enterprise to enable paid voice." : "Add prepaid credits to make voice calls."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -131,7 +131,7 @@ export const VoiceUsagePanel = () => {
           <p className="text-xs text-muted-foreground">One-time payment. Credits stay in your organization wallet and cover verified Vapi call costs.</p>
           <div className="flex flex-wrap gap-2">
             {[1000, 2500, 5000].map((amount) => (
-              <Button key={amount} size="sm" variant="outline" disabled={pendingAmount !== null} onClick={() => void addCredits(amount)}>
+              <Button key={amount} size="sm" variant="outline" disabled={pendingAmount !== null || summary.status === "plan_required"} onClick={() => void addCredits(amount)}>
                 {pendingAmount === amount ? <Loader2Icon className="mr-2 size-4 animate-spin" /> : null}
                 Add ${amount / 100}
               </Button>
