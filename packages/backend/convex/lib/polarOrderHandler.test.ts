@@ -17,6 +17,7 @@ const order = (over: Record<string, unknown> = {}) => ({
   tax_amount: 400,
   refunded_amount: 0,
   platform_fee_amount: 250,
+  product_id: "voice_credits_product",
   customer: { id: "c", external_id: "org_A" },
   created_at: "2026-11-01T00:00:00Z",
   ...over,
@@ -29,6 +30,8 @@ const run = (t: T, type: string, data: unknown) =>
     data,
     "wh_1",
     Date.now(),
+    "voice_credits_product",
+    internal.system.voiceWallet.applyPolarCreditOrder,
   );
 const entries = (t: T) =>
   t.run((ctx) => ctx.db.query("revenueEntries").collect());
@@ -88,6 +91,24 @@ describe("handlePolarOrderEvent", () => {
         Date.now(),
       ),
     ).toEqual({ status: 500 });
+  });
+
+  it("credits a verified voice-credit order once and applies cumulative refunds once", async () => {
+    const t = newT();
+    await run(t, "order.paid", order());
+    await run(t, "order.refunded", order({ status: "partially_refunded", refunded_amount: 1_000 }));
+    await run(t, "order.refunded", order({ status: "partially_refunded", refunded_amount: 1_000 }));
+    const wallet = await t.run((ctx) => ctx.db.query("voiceWallets").first());
+    expect(wallet?.budgetMicro).toBe(49_000_000);
+    const ledger = await t.run((ctx) => ctx.db.query("voiceWalletTransactions").collect());
+    expect(ledger.filter((x) => x.type === "topup")).toHaveLength(1);
+    expect(ledger.filter((x) => x.type === "refund")).toHaveLength(1);
+  });
+
+  it("does not credit a different Polar product", async () => {
+    const t = newT();
+    await run(t, "order.paid", order({ product_id: "subscription_product" }));
+    expect(await t.run((ctx) => ctx.db.query("voiceWallets").collect())).toHaveLength(0);
   });
 
   it("does not fund anything from a refunded-only or unpaid event", async () => {
