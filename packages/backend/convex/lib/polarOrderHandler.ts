@@ -21,6 +21,8 @@ export async function handlePolarOrderEvent(
   data: unknown,
   webhookId: string,
   now: number,
+  voiceCreditsProductId?: string,
+  applyVoiceCreditOrder?: unknown,
 ): Promise<{ status: number }> {
   const parsed = parsePolarOrderEvent(type, data, now);
   if (parsed.kind === "ignore" || parsed.kind === "unlinked") return { status: 200 };
@@ -36,17 +38,18 @@ export async function handlePolarOrderEvent(
 
   try {
     const { polarOrderId, organizationId, type: orderType, netMicro, refundedTotalMicro, feeMicro, occurredAt } = parsed.order;
-    const result = await ctx.runMutation(applyOrderEvent, {
-      polarOrderId,
-      organizationId,
-      type: orderType,
-      netMicro,
-      refundedTotalMicro,
-      feeMicro,
-      occurredAt,
-    });
+    const orderArgs = { polarOrderId, organizationId, type: orderType, netMicro, refundedTotalMicro, feeMicro, occurredAt };
+    const result = await ctx.runMutation(applyOrderEvent, orderArgs);
     if (!result.ok) {
       console.error("ALERT: Polar order event rejected by revenue accounting", { type, webhookId, code: result.code });
+    }
+    if (voiceCreditsProductId && applyVoiceCreditOrder && parsed.order.productId === voiceCreditsProductId) {
+      const creditResult = await ctx.runMutation(applyVoiceCreditOrder, {
+        polarOrderId, organizationId, type: orderType, netMicro, refundedTotalMicro,
+      });
+      if (!creditResult.ok) {
+        console.error("ALERT: Polar voice-credit order rejected by wallet", { type, webhookId, code: creditResult.code });
+      }
     }
     return { status: 200 };
   } catch (error) {
