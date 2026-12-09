@@ -1,8 +1,9 @@
 import { requireOrg } from "../lib/auth";
+import { internal } from "../_generated/api";
 import { ConvexError, v } from "convex/values";
 import { action, query } from "../_generated/server";
 import { polarRequest } from "../lib/polarApi";
-import { getEntitlements } from "../lib/entitlements";
+import { getEntitlements, resolveEntitlements } from "../lib/entitlements";
 
 /**
  * Customer-facing voice budget. Scoped to the caller's own organization (from
@@ -80,6 +81,11 @@ export const createCreditCheckout = action({
   args: { amountCents: v.number() },
   handler: async (ctx, args): Promise<{ url: string }> => {
     const { orgId } = await requireOrg(ctx);
+    const subscription = await ctx.runQuery(internal.system.subscriptions.getByOrganizationId, { organizationId: orgId });
+    const entitlements = resolveEntitlements(subscription, Date.now());
+    if ((entitlements.plan !== "pro" && entitlements.plan !== "enterprise") || !entitlements.limits.voice) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Upgrade to a voice-enabled plan before adding voice credits." });
+    }
     const identity = await ctx.auth.getUserIdentity();
     if (!Number.isSafeInteger(args.amountCents) || args.amountCents < 500 || args.amountCents > 50_000) {
       throw new ConvexError({ code: "BAD_REQUEST", message: "Choose a voice credit amount between $5 and $500 USD." });
