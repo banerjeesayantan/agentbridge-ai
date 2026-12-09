@@ -12,7 +12,7 @@ import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const financeTables = {
-  // One row per organization per usage period. Aggregates only; the ledger is the audit trail.
+  // One durable row per organization. Aggregates only; the ledger is the audit trail.
   voiceWallets: defineTable({
     organizationId: v.string(),
     periodStart: v.number(),
