@@ -89,7 +89,7 @@ export const createCreditCheckout = action({
     if (!productId || !process.env.POLAR_ACCESS_TOKEN?.trim() || !appUrl) {
       throw new ConvexError({ code: "CONFIG_MISSING", message: "Prepaid voice credits are not configured yet." });
     }
-    const base = appUrl.replace(/\\/+$/, "");
+    const base = appUrl.replace(/\/+$/, "");
     try {
       const checkout = await polarRequest<{ url: string }>("/v1/checkouts/", {
         method: "POST",
