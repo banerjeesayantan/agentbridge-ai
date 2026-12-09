@@ -155,9 +155,9 @@ export const DashboardSidebar = () => {
     <Sidebar className="top-16 h-[calc(100svh-4rem)]" collapsible="icon">
       <SidebarHeader className="min-h-3 p-0" />
 
-      <SidebarContent className="flex-1 pt-3">
+      <SidebarContent className="flex-1 overflow-y-auto overflow-x-hidden pt-1">
         {navigationGroups.map((group) => (
-          <SidebarGroup key={group.title}>
+          <SidebarGroup key={group.title} className="py-1">
             <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
 
             <SidebarGroupContent>
@@ -191,7 +191,7 @@ export const DashboardSidebar = () => {
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="mt-auto shrink-0 border-t border-sidebar-border px-2 py-3">
         <OrganizationFooter pathname={pathname} />
       </SidebarFooter>
 
