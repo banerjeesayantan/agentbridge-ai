@@ -22,13 +22,13 @@ export const financeTables = {
     spentMicro: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_organization_id_and_period_start", ["organizationId", "periodStart"]),
+  }).index("by_organization_id_and_period_start", ["organizationId", "periodStart"]).index("by_organization_id", ["organizationId"]),
 
   // Append-only. Rows are inserted, never patched or deleted. `idempotencyKey` is unique by convention.
   voiceWalletTransactions: defineTable({
     walletId: v.id("voiceWallets"),
     organizationId: v.string(),
-    type: v.union(v.literal("grant"), v.literal("reserve"), v.literal("release"), v.literal("settle")),
+    type: v.union(v.literal("grant"), v.literal("topup"), v.literal("refund"), v.literal("reserve"), v.literal("release"), v.literal("settle")),
     amountMicro: v.number(),
     idempotencyKey: v.string(),
     reservationId: v.optional(v.id("voiceCallReservations")),
@@ -170,6 +170,17 @@ export const financeTables = {
   })
     .index("by_organization_id", ["organizationId"])
     .index("by_vapi_assistant_id", ["vapiAssistantId"]),
+
+  // One row per Polar voice-credit order; cumulative refunds make webhook retries idempotent.
+  voiceCreditOrders: defineTable({
+    polarOrderId: v.string(),
+    organizationId: v.string(),
+    walletId: v.id("voiceWallets"),
+    paidMicro: v.number(),
+    refundedMicro: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_polar_order_id", ["polarOrderId"]).index("by_organization_id", ["organizationId"]),
 
   // Verified Polar payment events, per organization. Amounts are positive; `kind` gives the sign.
   //   payment      + net collected (after discounts, before tax), from order.paid
