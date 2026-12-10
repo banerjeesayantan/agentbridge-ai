@@ -1,14 +1,64 @@
+<div align="center">
+
 # AgentBridge AI
 
-**AI-powered customer support that connects your knowledge base, website chat, and human support team.**
+### Customer support operations, connected by grounded AI.
 
-AgentBridge AI is a multi-tenant customer-support platform. It combines an embeddable customer chat widget, an AI support agent with organization-scoped knowledge retrieval, an operator inbox, human escalation, and optional voice support.
+**A multi-tenant AI customer-support platform for teams that need website chat, knowledge-grounded answers, human escalation, and operational control in one workflow.**
 
-[Architecture](docs/architecture/overview.md) · [Security](docs/architecture/security-and-tenancy.md) · [Billing](docs/billing-and-usage.md)
+<p>
+  <a href="docs/architecture/overview.md">Architecture</a> ·
+  <a href="docs/architecture/security-and-tenancy.md">Security &amp; tenancy</a> ·
+  <a href="docs/billing-and-usage.md">Billing &amp; usage</a> ·
+  <a href="docs/architecture/implementation-roadmap.md">Engineering roadmap</a>
+</p>
+
+</div>
+
+<p align="center">
+  <strong>APPLICATION</strong><br/>
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white"/>
+  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB"/>
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white"/>
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>AI &amp; KNOWLEDGE</strong><br/>
+  <img alt="Groq" src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white"/>
+  <img alt="Vercel AI SDK" src="https://img.shields.io/badge/Vercel_AI_SDK-000000?style=for-the-badge&logo=vercel&logoColor=white"/>
+  <img alt="OpenAI" src="https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=openai&logoColor=white"/>
+  <img alt="Convex Agent" src="https://img.shields.io/badge/Convex_Agent-EE342F?style=for-the-badge&logo=convex&logoColor=white"/>
+  <img alt="RAG" src="https://img.shields.io/badge/RAG-Knowledge_retrieval-6750A4?style=for-the-badge"/>
+</p>
+
+<p align="center">
+  <strong>PLATFORM &amp; BUSINESS OPERATIONS</strong><br/>
+  <img alt="Convex" src="https://img.shields.io/badge/Convex-EE342F?style=for-the-badge&logo=convex&logoColor=white"/>
+  <img alt="Clerk" src="https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white"/>
+  <img alt="Polar" src="https://img.shields.io/badge/Polar-000000?style=for-the-badge&logo=polar&logoColor=white"/>
+  <img alt="Vapi" src="https://img.shields.io/badge/Vapi-111827?style=for-the-badge&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>DELIVERY &amp; RELIABILITY</strong><br/>
+  <img alt="pnpm" src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white"/>
+  <img alt="Turborepo" src="https://img.shields.io/badge/Turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white"/>
+  <img alt="Sentry" src="https://img.shields.io/badge/Sentry-362D59?style=for-the-badge&logo=sentry&logoColor=white"/>
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>OPTIONAL PROVIDER INTEGRATIONS</strong><br/>
+  <img alt="Cloudflare Workers AI — optional RAG migration provider" src="https://img.shields.io/badge/Cloudflare_Workers_AI_(optional)-F38020?style=for-the-badge&logo=cloudflare&logoColor=white"/>
+  <img alt="AWS Secrets Manager — optional secret fallback" src="https://img.shields.io/badge/AWS_Secrets_Manager_(optional)-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white"/>
+</p>
 
 ---
 
 ## Product overview
+
+AgentBridge brings customer-facing AI support and internal support operations into one multi-tenant platform.
 
 | Experience | What it provides |
 |---|---|
@@ -21,6 +71,32 @@ AgentBridge AI is a multi-tenant customer-support platform. It combines an embed
 | Billing and usage | Polar subscriptions, backend-enforced entitlements, metering, and prepaid voice credits |
 
 AgentBridge is organized as a modular monolith: separate frontend applications share a Convex backend. The backend is authoritative for tenant access, entitlements, and usage accounting.
+
+## Product demo
+
+<p align="center">
+  <strong>MAIN PAGE</strong>
+</p>
+
+<p align="center">
+  <img src="assets/demo/MainPage.jpg" alt="AgentBridge main page" width="100%"/>
+</p>
+
+<p align="center">
+  <strong>AI TRAINING &amp; KNOWLEDGE</strong>
+</p>
+
+<p align="center">
+  <img src="assets/demo/Tranning_Ai.jpg" alt="AgentBridge AI training and knowledge interface" width="100%"/>
+</p>
+
+<p align="center">
+  <strong>AGENTIC WORKFLOW</strong>
+</p>
+
+<p align="center">
+  <img src="assets/demo/Agentic_Workflow.jpg" alt="AgentBridge agentic workflow" width="100%"/>
+</p>
 
 ## How it works
 
@@ -100,7 +176,7 @@ On Windows PowerShell, use `Copy-Item` if needed.
 |---|---|---|
 | `apps/web/.env.local` | `NEXT_PUBLIC_CONVEX_URL` | Convex deployment URL (`https://...convex.cloud`) |
 | `apps/web/.env.local` | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key |
-| `apps/web/.env.local` | `NEXT_PUBLIC_EMBED_SCRIPT_URL` | Public URL serving the generated `widget.js` |
+| `apps/web/.env.local` | `NEXT_PUBLIC_EMBED_SCRIPT_URL` | Public URL serving the generated embed bundle |
 | `apps/widget/.env.local` | `NEXT_PUBLIC_CONVEX_URL` | Convex deployment URL |
 | `apps/embed/.env` | `VITE_WIDGET_URL` | Public widget application URL |
 | `apps/embed/.env` | `VITE_WIDGET_BOOTSTRAP_URL` | Convex HTTP URL ending in `/widget/bootstrap` |
@@ -113,7 +189,7 @@ Start/link the backend:
 pnpm --filter @workspace/backend dev
 ```
 
-Set server secrets in the Convex deployment environment. The core configuration includes:
+Set server secrets in the Convex deployment environment. Core configuration includes:
 
 | Variable | Purpose |
 |---|---|
@@ -168,7 +244,7 @@ pnpm --filter @workspace/backend dev
 pnpm --filter embed build
 ```
 
-The Vite build outputs the loader at `apps/widget/public/widget.js`. Host that file and set `NEXT_PUBLIC_EMBED_SCRIPT_URL` to its public URL.
+The embed build generates the distributable loader bundle. Host the generated file from the embed app's build output and set `NEXT_PUBLIC_EMBED_SCRIPT_URL` to its public URL.
 
 ### 6. Build the workspace
 
@@ -193,7 +269,7 @@ agentbridge-ai/
 │   │   └── modules/          # Dashboard feature modules
 │   ├── widget/               # Customer-facing chat/voice app (Next.js)
 │   │   ├── modules/          # Widget feature modules
-│   │   └── public/           # Static assets and generated widget.js
+│   │   └── public/           # Static assets
 │   └── embed/                # Lightweight website loader (Vite)
 │       └── src/
 ├── packages/
@@ -212,9 +288,6 @@ agentbridge-ai/
 │   └── typescript-config/    # Shared TypeScript configuration
 ├── docs/
 │   ├── architecture/
-│   │   ├── overview.md
-│   │   ├── security-and-tenancy.md
-│   │   └── implementation-roadmap.md
 │   └── billing-and-usage.md
 ├── .github/workflows/        # GitHub Actions CI
 ├── package.json              # Workspace scripts/tooling
@@ -235,8 +308,6 @@ agentbridge-ai/
 
 Clerk organizations define the staff tenant boundary. Visitor sessions are separate from staff identity and are bound to an organization and conversation. Backend functions must verify organization membership and record ownership instead of trusting a browser-supplied organization ID.
 
-The Convex schema contains organization/user records, contact sessions, conversations, subscriptions, usage records, widget settings, knowledge-file coordination and RAG migration state, voice trials, and related billing/support records.
-
 ## Technology stack
 
 | Area | Technology | Role |
@@ -244,22 +315,18 @@ The Convex schema contains organization/user records, contact sessions, conversa
 | Monorepo | pnpm workspaces | Package and dependency management |
 | Build orchestration | Turborepo | Workspace task pipeline |
 | Dashboard and widget | Next.js 15, React 19, TypeScript | Web applications |
-| Embed loader | Vite 6, TypeScript | Lightweight website loader |
+| Embed loader | Vite, TypeScript | Lightweight website loader |
 | Backend/database | Convex | Persistence, server functions, reactive data, HTTP endpoints |
 | Authentication | Clerk | User identity and organizations |
 | Agent runtime | `@convex-dev/agent` | AI agent and conversation runtime |
 | Retrieval | `@convex-dev/rag` | Knowledge retrieval and vector search |
 | Chat model | Groq via Vercel AI SDK | AI support responses |
-| Embeddings | OpenAI `text-embedding-3-small` | Knowledge document embeddings |
+| Embeddings | OpenAI | Knowledge document embeddings |
 | Voice | Vapi | Voice calls and call reporting |
 | Billing | Polar | Subscriptions, checkout, webhooks, prepaid credits |
 | Secrets (optional) | AWS Secrets Manager | Server-side secret fallback |
 | Monitoring | Sentry | Error monitoring |
 | UI | Tailwind CSS, shadcn/ui components, Radix UI | Styling and accessible primitives |
-| Forms/validation | React Hook Form, Zod | Form state and validation |
-| Client state | Jotai | Shared client-side state |
-| Charts/icons | Recharts, Lucide React | Visualizations and icons |
-| Notifications | Sonner | Toast notifications |
 | Testing | Vitest, Node.js test runner | Backend and policy tests |
 | CI | GitHub Actions | Automated quality checks |
 
@@ -277,7 +344,7 @@ The Convex schema contains organization/user records, contact sessions, conversa
 
 ## Plans and usage
 
-The backend currently defines the following entitlement defaults in `packages/backend/convex/lib/entitlements.ts`. These are application limits, not published Polar prices.
+The backend defines entitlement defaults in `packages/backend/convex/lib/entitlements.ts`. These are application limits, not published Polar prices.
 
 | Entitlement | Free | Pro | Enterprise |
 |---|---:|---:|---:|
