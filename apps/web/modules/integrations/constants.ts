@@ -28,7 +28,7 @@ export type IntegrationId = (typeof INTEGRATIONS)[number]["id"];
 // previously hard-coded deployment so existing snippets do not change.
 export const EMBED_SCRIPT_URL =
   process.env.NEXT_PUBLIC_EMBED_SCRIPT_URL ||
-  "https://agentbridge-ai-seven.vercel.app/widget.js";
+  "https://agentbridge-embed.vercel.app/widget.iife.js";
 
 // The Playground uses the same configured bundle as customer installs.
 export const PLAYGROUND_EMBED_SCRIPT_URL = EMBED_SCRIPT_URL;
