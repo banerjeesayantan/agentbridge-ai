@@ -38,16 +38,20 @@
   <img alt="Clerk" src="https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white"/>
   <img alt="Polar" src="https://img.shields.io/badge/Polar-000000?style=for-the-badge&logo=polar&logoColor=white"/>
   <img alt="Vapi" src="https://img.shields.io/badge/Vapi-111827?style=for-the-badge&logoColor=white"/>
-  <img alt="AWS" src="https://img.shields.io/badge/AWS_Secrets_Manager-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white"/>
 </p>
 
 <p align="center">
   <strong>DELIVERY &amp; RELIABILITY</strong><br/>
   <img alt="pnpm" src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white"/>
   <img alt="Turborepo" src="https://img.shields.io/badge/Turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white"/>
-  <img alt="Cloudflare Workers AI" src="https://img.shields.io/badge/Cloudflare_Workers_AI-F38020?style=for-the-badge&logo=cloudflare&logoColor=white"/>
   <img alt="Sentry" src="https://img.shields.io/badge/Sentry-362D59?style=for-the-badge&logo=sentry&logoColor=white"/>
   <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>OPTIONAL PROVIDER INTEGRATIONS</strong><br/>
+  <img alt="Cloudflare Workers AI — optional RAG migration provider" src="https://img.shields.io/badge/Cloudflare_Workers_AI_(optional)-F38020?style=for-the-badge&logo=cloudflare&logoColor=white"/>
+  <img alt="AWS Secrets Manager — optional secret fallback" src="https://img.shields.io/badge/AWS_Secrets_Manager_(optional)-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white"/>
 </p>
 
 ---
