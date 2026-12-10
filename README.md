@@ -393,6 +393,9 @@ Passing CI is useful evidence, but it is not a substitute for production securit
 
 Do not treat a UI control, dependency, or design document as proof that a feature is complete.
 
+
 ## License
 
-No open-source license is currently included in this repository. Unless a license is added by the repository owner, all rights are reserved.
+AgentBridge AI is proprietary software. All rights are reserved by AgentBridge AI.
+
+See the [LICENSE](LICENSE) file for the applicable terms. No permission is granted to copy, modify, redistribute, or commercially exploit this software without prior written authorization.
