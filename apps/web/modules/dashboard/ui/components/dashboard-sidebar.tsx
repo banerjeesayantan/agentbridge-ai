@@ -1,6 +1,6 @@
 "use client";
 
-import { OrganizationSwitcher } from "@clerk/nextjs";
+import { OrganizationSwitcher, useOrganization } from "@clerk/nextjs";
 import {
   CreditCardIcon,
   FlaskConicalIcon,
@@ -25,6 +25,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@workspace/ui/components/sidebar";
 import { cn } from "@workspace/ui/lib/utils";
 
@@ -92,22 +93,52 @@ const navigationGroups = [
   },
 ];
 
-const OrganizationFooter = ({ pathname }: { pathname: string }) => (
-  <div className="w-full min-w-0 px-1">
-    <OrganizationSwitcher
-      afterCreateOrganizationUrl="/"
-      afterLeaveOrganizationUrl="/"
-      afterSelectOrganizationUrl={pathname}
-      appearance={{
-        elements: {
-          rootBox: "w-full min-w-0",
-          organizationSwitcherTrigger:
-            "w-full min-w-0 justify-start rounded-lg px-2 py-3 text-left hover:bg-sidebar-accent",
-        },
-      }}
-    />
-  </div>
-);
+const OrganizationFooter = ({ pathname }: { pathname: string }) => {
+  const { state } = useSidebar();
+  const { membership } = useOrganization();
+  const isCollapsed = state === "collapsed";
+  const roleLabel = membership?.role === "org:admin"
+    ? "Admin"
+    : membership?.role?.replace(/^org:/, "");
+
+  return (
+    <div
+      className={cn(
+        "relative z-50 w-full min-w-0 px-1",
+        isCollapsed && "flex justify-center px-0"
+      )}
+    >
+      <OrganizationSwitcher
+        afterCreateOrganizationUrl="/"
+        afterLeaveOrganizationUrl="/"
+        afterSelectOrganizationUrl={pathname}
+        appearance={{
+          elements: {
+            rootBox: cn(
+              "relative z-50 min-w-0 pointer-events-auto",
+              isCollapsed ? "w-10" : "w-full"
+            ),
+            organizationSwitcherTrigger: cn(
+              "relative z-50 inline-flex min-w-0 cursor-pointer items-center rounded-lg text-left hover:bg-sidebar-accent",
+              isCollapsed
+                ? "size-10 justify-center p-0"
+                : "w-full justify-start px-2 py-3"
+            ),
+            organizationSwitcherTriggerText: isCollapsed ? "hidden" : "min-w-0",
+            organizationPreviewTextContainer: isCollapsed ? "hidden" : "min-w-0",
+            organizationSwitcherTriggerIcon: isCollapsed ? "hidden" : "",
+            organizationPreviewAvatarBox: "shrink-0",
+          },
+        }}
+      />
+      {!isCollapsed && roleLabel && (
+        <div className="px-2 pt-1 text-xs text-muted-foreground">
+          {roleLabel}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const DashboardSidebar = () => {
   const pathname = usePathname();
@@ -121,12 +152,12 @@ export const DashboardSidebar = () => {
   };
 
   return (
-    <Sidebar className="group" collapsible="icon">
+    <Sidebar className="top-16 h-[calc(100svh-4rem)]" collapsible="icon">
       <SidebarHeader className="min-h-3 p-0" />
 
-      <SidebarContent className="flex-1 pt-3">
+      <SidebarContent className="flex-1 overflow-y-auto overflow-x-hidden pt-1">
         {navigationGroups.map((group) => (
-          <SidebarGroup key={group.title}>
+          <SidebarGroup key={group.title} className="py-1">
             <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
 
             <SidebarGroupContent>
@@ -160,7 +191,7 @@ export const DashboardSidebar = () => {
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="mt-auto shrink-0 border-t border-sidebar-border px-2 py-3">
         <OrganizationFooter pathname={pathname} />
       </SidebarFooter>
 
