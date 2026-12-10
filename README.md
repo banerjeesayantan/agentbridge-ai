@@ -1,10 +1,54 @@
+<div align="center">
+
 # AgentBridge AI
 
-**AI-powered customer support that connects your knowledge base, website chat, and human support team.**
+### Customer support operations, connected by grounded AI.
 
-AgentBridge AI is a multi-tenant customer-support platform. It combines an embeddable customer chat widget, an AI support agent with organization-scoped knowledge retrieval, an operator inbox, human escalation, and optional voice support.
+**A multi-tenant AI customer-support platform for teams that need website chat, knowledge-grounded answers, human escalation, and operational control in one workflow.**
 
-[Architecture](docs/architecture/overview.md) · [Security](docs/architecture/security-and-tenancy.md) · [Billing](docs/billing-and-usage.md)
+<p>
+  <a href="docs/architecture/overview.md">Architecture</a> ·
+  <a href="docs/architecture/security-and-tenancy.md">Security &amp; tenancy</a> ·
+  <a href="docs/billing-and-usage.md">Billing &amp; usage</a> ·
+  <a href="docs/architecture/implementation-roadmap.md">Engineering roadmap</a>
+</p>
+
+</div>
+
+<p align="center">
+  <strong>APPLICATION</strong><br/>
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white"/>
+  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB"/>
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white"/>
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>AI &amp; KNOWLEDGE</strong><br/>
+  <img alt="Groq" src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white"/>
+  <img alt="Vercel AI SDK" src="https://img.shields.io/badge/Vercel_AI_SDK-000000?style=for-the-badge&logo=vercel&logoColor=white"/>
+  <img alt="OpenAI" src="https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=openai&logoColor=white"/>
+  <img alt="Convex Agent" src="https://img.shields.io/badge/Convex_Agent-EE342F?style=for-the-badge&logo=convex&logoColor=white"/>
+  <img alt="RAG" src="https://img.shields.io/badge/RAG-Knowledge_retrieval-6750A4?style=for-the-badge"/>
+</p>
+
+<p align="center">
+  <strong>PLATFORM &amp; BUSINESS OPERATIONS</strong><br/>
+  <img alt="Convex" src="https://img.shields.io/badge/Convex-EE342F?style=for-the-badge&logo=convex&logoColor=white"/>
+  <img alt="Clerk" src="https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white"/>
+  <img alt="Polar" src="https://img.shields.io/badge/Polar-000000?style=for-the-badge&logo=polar&logoColor=white"/>
+  <img alt="Vapi" src="https://img.shields.io/badge/Vapi-111827?style=for-the-badge&logoColor=white"/>
+  <img alt="AWS" src="https://img.shields.io/badge/AWS_Secrets_Manager-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white"/>
+</p>
+
+<p align="center">
+  <strong>DELIVERY &amp; RELIABILITY</strong><br/>
+  <img alt="pnpm" src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white"/>
+  <img alt="Turborepo" src="https://img.shields.io/badge/Turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white"/>
+  <img alt="Cloudflare Workers AI" src="https://img.shields.io/badge/Cloudflare_Workers_AI-F38020?style=for-the-badge&logo=cloudflare&logoColor=white"/>
+  <img alt="Sentry" src="https://img.shields.io/badge/Sentry-362D59?style=for-the-badge&logo=sentry&logoColor=white"/>
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white"/>
+</p>
 
 ---
 
